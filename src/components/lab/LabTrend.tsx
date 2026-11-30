@@ -19,12 +19,14 @@ const SURGERY = '#7c3aed';
 /** ผู้บริจาค: ค่าเหล่านี้เปลี่ยนเล็กน้อยหลังบริจาคเป็นเรื่องปกติ → แสดงสีเขียวอมฟ้า “คาดไว้หลังบริจาค” แทนสีส้ม */
 const DONOR_EXPECTED = ['cr', 'bun', 'egfr'];
 const expectedOf = (donor: boolean, s: LabSeriesDto, v: number | null) => donor && DONOR_EXPECTED.includes(s.key) && !!flagOf(s, v);
+/** ค่าที่แสดงเป็นค่าเริ่มต้น: Creatinine · eGFR (CKD-EPI) · ระดับยา Tacrolimus หรือ Cyclosporine (ตามยาที่ผู้ป่วยใช้) */
+export const MAIN_KEYS = ['cr', 'egfr', 'tac', 'csa'];
 
 /** แท็บ “ผลตรวจ Lab” โหมดแนวโน้ม — ภาพรวมทุกรายการ + รายละเอียดรายการ (ซ้อนเทียบได้ 2 ค่า) */
 export function LabTrend({ kind, id, toggle, onOpenDrug }: { kind: PersonKind; id: string; toggle: ReactNode; onOpenDrug?: () => void }) {
   const { data } = useAsync(() => labApi.history(kind, id), [kind, id]);
   const [period, setPeriod] = useState<Period>('6m');
-  const [group, setGroup] = useState<string>('all');
+  const [group, setGroup] = useState<string>('main');
   const [detail, setDetail] = useState<string | null>(null);
 
   if (!data) return <Skeleton className="h-[640px] rounded-2xl" />;
@@ -32,7 +34,7 @@ export function LabTrend({ kind, id, toggle, onOpenDrug }: { kind: PersonKind; i
 
   const periods = PERIODS.filter((p) => p.value !== 'post' || data.surgeryDate);
   const idx = periodIndexes(data, period);
-  const open = (s: LabSeriesDto) => (s.key === 'tac' && onOpenDrug ? onOpenDrug() : setDetail(s.key));
+  const open = (s: LabSeriesDto) => (['tac', 'csa'].includes(s.key) && onOpenDrug ? onOpenDrug() : setDetail(s.key));
 
   if (detail) {
     const s = data.series.find((x) => x.key === detail);
@@ -40,7 +42,8 @@ export function LabTrend({ kind, id, toggle, onOpenDrug }: { kind: PersonKind; i
   }
 
   const groups = [...new Set(data.series.map((s) => s.group))];
-  const shown = data.series.filter((s) => group === 'all' || s.group === group);
+  const main = data.series.filter((s) => MAIN_KEYS.includes(s.key));
+  const shown = group === 'main' ? main : data.series.filter((s) => group === 'all' || s.group === group);
   const x0 = idx.length ? dayNum(data.dates[idx[0]]) : 0;
   const x1 = idx.length ? dayNum(data.dates[idx[idx.length - 1]]) : 1;
 
@@ -60,7 +63,7 @@ export function LabTrend({ kind, id, toggle, onOpenDrug }: { kind: PersonKind; i
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['all', `ทั้งหมด`, data.series.length] as const, ...groups.map((g) => [g, GROUP_TH[g] ?? g, data.series.filter((s) => s.group === g).length] as const)].map(([k, l, n]) => (
+        {[['main', 'ค่าหลัก', main.length] as const, ['all', `ทั้งหมด`, data.series.length] as const, ...groups.map((g) => [g, GROUP_TH[g] ?? g, data.series.filter((s) => s.group === g).length] as const)].map(([k, l, n]) => (
           <button key={k} type="button" onClick={() => setGroup(k)} className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition', group === k ? 'border-blue-300 bg-blue-50 font-semibold text-blue-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50')}>
             {l} <span className={cn('text-[11px]', group === k ? 'text-blue-600' : 'text-slate-400')}>{n}</span>
           </button>
@@ -92,7 +95,7 @@ export function LabTrend({ kind, id, toggle, onOpenDrug }: { kind: PersonKind; i
             onClick={() => open(s)}
             className="text-left"
           >
-            <TrendCard donor={kind === 'donor'} h={data} s={s} idx={idx} x0={x0} x1={x1} drugLink={s.key === 'tac' && !!onOpenDrug} />
+            <TrendCard donor={kind === 'donor'} h={data} s={s} idx={idx} x0={x0} x1={x1} drugLink={['tac', 'csa'].includes(s.key) && !!onOpenDrug} />
           </motion.button>
         ))}
       </div>

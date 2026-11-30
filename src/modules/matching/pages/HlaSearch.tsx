@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Box } from '@/components/forms/FormBits';
 import { matchingApi } from '@/services/api/matchingApi';
 import { cn, durationSince } from '@/lib/format';
+import { aboCompatible } from '@/lib/status';
 import { HlaChips } from '../components/shared';
 
 const emptyQuery = (): HlaQuery => ({ abo: '', A: ['', ''], B: ['', ''], DR: ['', ''], DQ: ['', ''] });
@@ -100,6 +101,7 @@ export default function HlaSearch() {
             ค้นหา
           </Button>
         </div>
+        <AboRecipients donor={q.abo} />
       </div>
 
       <AnimatePresence>
@@ -289,5 +291,42 @@ function AlleleInput({ label, value, onChange, disabled, extra }: { label: strin
         ))}
       </div>
     </div>
+  );
+}
+
+const ABO_ORDER: BloodGroup[] = ['O', 'A', 'B', 'AB'];
+
+/** ใส่กรุ๊ปเลือดผู้บริจาค → แสดงกรุ๊ปเลือดผู้รับที่รับได้ (ABO-compatible kidney transplantation) */
+function AboRecipients({ donor }: { donor: BloodGroup | '' }) {
+  return (
+    <AnimatePresence initial={false}>
+      {donor && (
+        <motion.div key={donor} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-[13px]">
+            <span className="text-slate-600">
+              ผู้บริจาคกรุ๊ป <b className="text-slate-900">{donor}</b> → ผู้รับที่รับได้
+            </span>
+            {ABO_ORDER.map((g) => {
+              const ok = aboCompatible(donor, g);
+              const same = g === donor;
+              return (
+                <span
+                  key={g}
+                  title={ok ? (same ? 'ตรงกรุ๊ป' : 'เข้ากันได้') : 'ไม่เข้ากัน · ไม่แสดงในผลค้นหา'}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold',
+                    ok ? (same ? 'border-green-300 bg-green-100 text-green-800' : 'border-blue-200 bg-white text-blue-700') : 'border-slate-200 bg-slate-100 text-slate-400 line-through',
+                  )}
+                >
+                  {ok && <Check className="h-3 w-3" strokeWidth={3} />}
+                  {g}
+                </span>
+              );
+            })}
+            <span className="text-xs text-slate-500">· ผลค้นหาแสดงเฉพาะกรุ๊ปที่รับได้ · Rh ไม่ใช้ตัดสิน</span>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

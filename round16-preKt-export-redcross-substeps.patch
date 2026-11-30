@@ -1,0 +1,1430 @@
+From 40b1a659a968acf8dd5484996a871c41ffe355b4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 11:43:35 +0700
+Subject: [PATCH] =?UTF-8?q?round16:=20Pre-KT=20checklist=20Preview/Export?=
+ =?UTF-8?q?=20on=20matching=20in-progress=20=C2=B7=20red-cross=20surgery?=
+ =?UTF-8?q?=20sub-steps=203.1/3.2=20(donor=20data=20after=20surgery)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- PreviewExport: shared ModeToggle / ExportMenu / PreviewCanvas (FormShell now uses them)
+- PreKtChecklistPaper: A4 'Pre-KT evaluation check lists' (Recipient + Donor)
+- InProgress living tab: toolbar with กรอกข้อมูล/Preview + Export
+- SurgeryPanel: red-cross recipients get SubNav 3.1 บันทึกการผ่าตัด → 3.2 ข้อมูลผู้บริจาค (locked until 3.1 saved)
+- RcDonorForm + postopApi 'rcDonor' section (HLA mismatch auto, ABO check, A4 preview); saving upserts donor in ไตจากสภากาชาด
+- lib/status: hlaLocusMismatch
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01GxFnjJe91Y234oYT9sL9ao
+---
+ src/components/forms/FormShell.tsx           | 117 ++-----
+ src/components/forms/PreviewExport.tsx       | 116 +++++++
+ src/components/paper/PreKtChecklistPaper.tsx | 208 ++++++++++++
+ src/components/stage/postop/RcDonorForm.tsx  | 318 +++++++++++++++++++
+ src/components/stage/postop/SurgeryPanel.tsx | 128 +++++---
+ src/components/stage/postop/common.tsx       |  20 +-
+ src/lib/status.ts                            |   8 +
+ src/modules/matching/pages/InProgress.tsx    |  94 ++++--
+ src/services/api/postopApi.ts                | 111 ++++++-
+ 9 files changed, 958 insertions(+), 162 deletions(-)
+ create mode 100644 src/components/forms/PreviewExport.tsx
+ create mode 100644 src/components/paper/PreKtChecklistPaper.tsx
+ create mode 100644 src/components/stage/postop/RcDonorForm.tsx
+
+diff --git a/src/components/forms/FormShell.tsx b/src/components/forms/FormShell.tsx
+index e9fc28d..0ac6bee 100644
+--- a/src/components/forms/FormShell.tsx
++++ b/src/components/forms/FormShell.tsx
+@@ -1,13 +1,11 @@
+-import { BusyDialog, useBusyRun } from '@/components/brand/BuddyStates';
+-import { useEffect, useRef, useState, type ReactNode } from 'react';
+-import { createPortal } from 'react-dom';
++import { useState, type ReactNode } from 'react';
+ import { AnimatePresence, motion } from 'framer-motion';
+-import { Calendar, Check, ChevronDown, Download, Eye, FileText, Pencil, Printer, Save, type LucideIcon } from 'lucide-react';
++import { Calendar, Check, FileText, Pencil, Save, type LucideIcon } from 'lucide-react';
+ import type { PersonRef } from '@/types';
+ import { DataTag, TextInput } from '@/components/ui/Form';
+ import { Button } from '@/components/ui/Button';
+ import { cn, fullName, thaiDate } from '@/lib/format';
+-import { exportWord, printForm, PRINT_ROOT_ID } from './exporters';
++import { ExportMenu, ModeToggle, PreviewCanvas, PrintArea } from './PreviewExport';
+ 
+ interface Props {
+   title: string;
+@@ -37,19 +35,8 @@ interface Props {
+ /** โครงฟอร์มทุกขั้นตอนย่อย: หัวฟอร์ม + สลับ กรอกข้อมูล/Preview + Export + แถบผู้ป่วย + ปุ่มบันทึก */
+ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f46e5'], patient, dateLabel = 'วันที่กรอกข้อมูล', date, onDate, preview, children, onSave, savedInfo, fileName, previewNote, initialMode = 'edit', readOnly, notice }: Props) {
+   const [mode, setMode] = useState<'edit' | 'preview'>(initialMode);
+-  const [menu, setMenu] = useState(false);
+   const [saving, setSaving] = useState<null | 'draft' | 'final'>(null);
+   const [toast, setToast] = useState<string | null>(null);
+-  const { busy, run } = useBusyRun();
+-  const menuRef = useRef<HTMLDivElement>(null);
+-
+-  useEffect(() => {
+-    const close = (e: MouseEvent) => {
+-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false);
+-    };
+-    document.addEventListener('mousedown', close);
+-    return () => document.removeEventListener('mousedown', close);
+-  }, []);
+ 
+   async function save(draft: boolean) {
+     if (!onSave) return;
+@@ -69,64 +56,20 @@ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f
+     <div className="flex flex-col gap-4">
+       {/* หัวฟอร์ม */}
+       <div className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-indigo-100 bg-indigo-50/70 px-5 py-3.5">
+-        <span className="grid h-11 w-11 place-items-center rounded-xl text-white" style={{ background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})` }}>
++        <span
++          className="grid h-11 w-11 place-items-center rounded-xl text-white"
++          style={{
++            background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})`,
++          }}
++        >
+           <Icon className="h-[22px] w-[22px]" />
+         </span>
+         <div className="min-w-0 flex-1">
+           <p className="text-[17px] font-bold text-indigo-800">{title}</p>
+           <p className="text-[12.5px] text-slate-600">{desc}</p>
+         </div>
+-        <div className="flex gap-0.5 rounded-[10px] border border-indigo-100 bg-white p-[3px]">
+-          {(
+-            [
+-              ['edit', readOnly ? 'ดูข้อมูล' : 'กรอกข้อมูล', readOnly ? FileText : Pencil],
+-              ['preview', 'Preview', Eye],
+-            ] as const
+-          ).map(([k, l, I]) => (
+-            <button key={k} type="button" onClick={() => setMode(k)} className={cn('relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold', mode === k ? 'text-white' : 'text-slate-600')}>
+-              {mode === k && <motion.span layoutId={`mode-${title}`} className="absolute inset-0 rounded-lg bg-brand-indigo" />}
+-              <I className="relative h-3.5 w-3.5" />
+-              <span className="relative">{l}</span>
+-            </button>
+-          ))}
+-        </div>
+-        <div className="relative" ref={menuRef}>
+-          <Button variant="secondary" size="sm" icon={Download} iconRight={ChevronDown} className="!border-indigo-200 !text-brand-indigo" onClick={() => setMenu(!menu)}>
+-            Export
+-          </Button>
+-          <AnimatePresence>
+-            {menu && (
+-              <motion.div
+-                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+-                animate={{ opacity: 1, y: 0, scale: 1 }}
+-                exit={{ opacity: 0, y: -6, scale: 0.97 }}
+-                className="absolute right-0 z-30 mt-2 w-[220px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-pop"
+-              >
+-                {[
+-                  { icon: FileText, color: '#dc2626', t: 'PDF', d: 'เลือก “Save as PDF” ในหน้าต่างพิมพ์', fn: printForm },
+-                  { icon: FileText, color: '#2563eb', t: 'Word (.doc)', d: 'แก้ไขต่อได้', fn: () => exportWord(fileName) },
+-                  { icon: Printer, color: '#475569', t: 'พิมพ์', d: 'ส่งไปเครื่องพิมพ์', fn: printForm },
+-                ].map((o) => (
+-                  <button
+-                    key={o.t}
+-                    type="button"
+-                    onClick={() => {
+-                      setMenu(false);
+-                      run(o.t === 'พิมพ์' ? 'กำลังเตรียมเอกสาร…' : `กำลังสร้างไฟล์ ${o.t.split(' ')[0]}…`, o.fn);
+-                    }}
+-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
+-                  >
+-                    <o.icon className="h-[18px] w-[18px]" style={{ color: o.color }} />
+-                    <span>
+-                      <span className="block text-[13px] font-semibold">{o.t}</span>
+-                      <span className="block text-[11px] text-slate-400">{o.d}</span>
+-                    </span>
+-                  </button>
+-                ))}
+-              </motion.div>
+-            )}
+-          </AnimatePresence>
+-        </div>
++        <ModeToggle id={title} mode={mode} onChange={setMode} editLabel={readOnly ? 'ดูข้อมูล' : 'กรอกข้อมูล'} editIcon={readOnly ? FileText : Pencil} />
++        <ExportMenu fileName={fileName} title={title} />
+       </div>
+ 
+       {notice}
+@@ -159,38 +102,25 @@ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f
+           <motion.div key="edit" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }} className="flex flex-col gap-4">
+             {children}
+             {!readOnly && (
+-            <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+-              <span className="text-xs text-slate-400">{savedInfo ?? 'ยังไม่ได้บันทึก'}</span>
+-              <span className="flex-1" />
+-              <Button variant="secondary" icon={Save} disabled={!!saving} onClick={() => save(true)}>
+-                {saving === 'draft' ? 'กำลังบันทึก…' : 'บันทึกร่าง'}
+-              </Button>
+-              <Button variant="indigo" icon={Check} disabled={!!saving} onClick={() => save(false)}>
+-                {saving === 'final' ? 'กำลังบันทึก…' : 'บันทึก'}
+-              </Button>
+-            </div>
++              <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4">
++                <span className="text-xs text-slate-400">{savedInfo ?? 'ยังไม่ได้บันทึก'}</span>
++                <span className="flex-1" />
++                <Button variant="secondary" icon={Save} disabled={!!saving} onClick={() => save(true)}>
++                  {saving === 'draft' ? 'กำลังบันทึก…' : 'บันทึกร่าง'}
++                </Button>
++                <Button variant="indigo" icon={Check} disabled={!!saving} onClick={() => save(false)}>
++                  {saving === 'final' ? 'กำลังบันทึก…' : 'บันทึก'}
++                </Button>
++              </div>
+             )}
+           </motion.div>
+         ) : (
+-          <motion.div key="preview" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="flex flex-col items-center gap-3 overflow-x-auto rounded-2xl bg-slate-200 p-6">
+-            <div className="flex w-full max-w-[794px] items-center gap-2 text-xs text-slate-600">
+-              <span className="rounded-full bg-white px-3 py-1">Preview · A4 แนวตั้ง</span>
+-              <span className="flex-1" />
+-              <span>Export ได้จากปุ่มด้านบน</span>
+-            </div>
+-            <div className="shadow-[0_4px_16px_rgba(0,0,0,.12)]">{preview}</div>
+-            {previewNote && <p className="max-w-[794px] rounded-lg bg-white px-3 py-2 text-xs text-slate-600">{previewNote}</p>}
+-          </motion.div>
++          <PreviewCanvas note={previewNote}>{preview}</PreviewCanvas>
+         )}
+       </>
+ 
+       {/* สำเนาสำหรับพิมพ์ / Export (อยู่นอก #root — แสดงเฉพาะตอนพิมพ์) */}
+-      {createPortal(
+-        <div id={PRINT_ROOT_ID} className="print-only">
+-          {preview}
+-        </div>,
+-        document.body,
+-      )}
++      <PrintArea>{preview}</PrintArea>
+ 
+       <AnimatePresence>
+         {toast && (
+@@ -199,7 +129,6 @@ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f
+           </motion.div>
+         )}
+       </AnimatePresence>
+-      <BusyDialog open={!!busy} title={busy ?? ''} desc={title} delay={0} />
+     </div>
+   );
+ }
+diff --git a/src/components/forms/PreviewExport.tsx b/src/components/forms/PreviewExport.tsx
+new file mode 100644
+index 0000000..a42b3ee
+--- /dev/null
++++ b/src/components/forms/PreviewExport.tsx
+@@ -0,0 +1,116 @@
++import { BusyDialog, useBusyRun } from '@/components/brand/BuddyStates';
++import { useEffect, useRef, useState, type ReactNode } from 'react';
++import { AnimatePresence, motion } from 'framer-motion';
++import { ChevronDown, Download, Eye, FileText, Pencil, Printer, type LucideIcon } from 'lucide-react';
++import { Button } from '@/components/ui/Button';
++import { cn } from '@/lib/format';
++import { exportWord, printForm } from './exporters';
++import { PrintArea } from './PrintArea';
++
++export type ViewMode = 'edit' | 'preview';
++
++/** สลับ “กรอกข้อมูล / Preview” (ใช้ร่วมกันทุกหน้าที่มีแบบฟอร์มกระดาษ) */
++export function ModeToggle({ mode, onChange, id, editLabel = 'กรอกข้อมูล', editIcon: EditIcon = Pencil }: { mode: ViewMode; onChange: (m: ViewMode) => void; id: string; editLabel?: string; editIcon?: LucideIcon }) {
++  return (
++    <div className="flex gap-0.5 rounded-[10px] border border-indigo-100 bg-white p-[3px]">
++      {(
++        [
++          ['edit', editLabel, EditIcon],
++          ['preview', 'Preview', Eye],
++        ] as const
++      ).map(([k, l, I]) => (
++        <button key={k} type="button" onClick={() => onChange(k)} className={cn('relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold', mode === k ? 'text-white' : 'text-slate-600')}>
++          {mode === k && <motion.span layoutId={`mode-${id}`} className="absolute inset-0 rounded-lg bg-brand-indigo" />}
++          <I className="relative h-3.5 w-3.5" />
++          <span className="relative">{l}</span>
++        </button>
++      ))}
++    </div>
++  );
++}
++
++/** ปุ่ม Export (PDF / Word / พิมพ์) — ส่งออกจากเนื้อหาใน PrintArea ของหน้านั้น */
++export function ExportMenu({ fileName, title }: { fileName: string; title: string }) {
++  const [open, setOpen] = useState(false);
++  const { busy, run } = useBusyRun();
++  const ref = useRef<HTMLDivElement>(null);
++
++  useEffect(() => {
++    const close = (e: MouseEvent) => {
++      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
++    };
++    document.addEventListener('mousedown', close);
++    return () => document.removeEventListener('mousedown', close);
++  }, []);
++
++  return (
++    <div className="relative" ref={ref}>
++      <Button variant="secondary" size="sm" icon={Download} iconRight={ChevronDown} className="!border-indigo-200 !text-brand-indigo" onClick={() => setOpen(!open)}>
++        Export
++      </Button>
++      <AnimatePresence>
++        {open && (
++          <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} className="absolute right-0 z-30 mt-2 w-[220px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-pop">
++            {[
++              {
++                icon: FileText,
++                color: '#dc2626',
++                t: 'PDF',
++                d: 'เลือก “Save as PDF” ในหน้าต่างพิมพ์',
++                fn: printForm,
++              },
++              {
++                icon: FileText,
++                color: '#2563eb',
++                t: 'Word (.doc)',
++                d: 'แก้ไขต่อได้',
++                fn: () => exportWord(fileName),
++              },
++              {
++                icon: Printer,
++                color: '#475569',
++                t: 'พิมพ์',
++                d: 'ส่งไปเครื่องพิมพ์',
++                fn: printForm,
++              },
++            ].map((o) => (
++              <button
++                key={o.t}
++                type="button"
++                onClick={() => {
++                  setOpen(false);
++                  run(o.t === 'พิมพ์' ? 'กำลังเตรียมเอกสาร…' : `กำลังสร้างไฟล์ ${o.t.split(' ')[0]}…`, o.fn);
++                }}
++                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
++              >
++                <o.icon className="h-[18px] w-[18px]" style={{ color: o.color }} />
++                <span>
++                  <span className="block text-[13px] font-semibold">{o.t}</span>
++                  <span className="block text-[11px] text-slate-400">{o.d}</span>
++                </span>
++              </button>
++            ))}
++          </motion.div>
++        )}
++      </AnimatePresence>
++      <BusyDialog open={!!busy} title={busy ?? ''} desc={title} delay={0} />
++    </div>
++  );
++}
++
++/** พื้นที่แสดงกระดาษ A4 (โหมด Preview) */
++export function PreviewCanvas({ children, note }: { children: ReactNode; note?: string }) {
++  return (
++    <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="flex flex-col items-center gap-3 overflow-x-auto rounded-2xl bg-slate-200 p-6">
++      <div className="flex w-full max-w-[794px] items-center gap-2 text-xs text-slate-600">
++        <span className="rounded-full bg-white px-3 py-1">Preview · A4 แนวตั้ง</span>
++        <span className="flex-1" />
++        <span>Export ได้จากปุ่มด้านบน</span>
++      </div>
++      <div className="shadow-[0_4px_16px_rgba(0,0,0,.12)]">{children}</div>
++      {note && <p className="max-w-[794px] rounded-lg bg-white px-3 py-2 text-xs text-slate-600">{note}</p>}
++    </motion.div>
++  );
++}
++
++export { PrintArea };
+diff --git a/src/components/paper/PreKtChecklistPaper.tsx b/src/components/paper/PreKtChecklistPaper.tsx
+new file mode 100644
+index 0000000..626570e
+--- /dev/null
++++ b/src/components/paper/PreKtChecklistPaper.tsx
+@@ -0,0 +1,208 @@
++import type { CSSProperties } from 'react';
++import type { ChecklistItemDto, PairChecklistDto } from '@/types';
++import { checklistSummary } from '@/services/api/matchingApi';
++import { A4Page, LogoBox, Row } from './Paper';
++
++/** แบบฟอร์มกระดาษ “Pre-KT evaluation check lists” ของคู่ผู้รับ–ผู้บริจาคมีชีวิต (Preview / พิมพ์ / Export) */
++const INK = '#111827';
++const cellBase: CSSProperties = {
++  border: `0.6px solid ${INK}`,
++  padding: '2px 5px',
++  verticalAlign: 'top',
++  fontSize: 11,
++  lineHeight: 1.35,
++};
++const head: CSSProperties = {
++  ...cellBase,
++  background: '#f1f5f9',
++  fontWeight: 600,
++};
++const group: CSSProperties = {
++  ...cellBase,
++  background: '#f8fafc',
++  fontWeight: 700,
++  color: '#374151',
++};
++const muted = '#9ca3af';
++
++/** 2026-09-02 → 02/09/69 */
++function dmy(iso?: string) {
++  if (!iso) return '—';
++  const [y, m, d] = iso.slice(0, 10).split('-');
++  return `${d}/${m}/${String((Number(y) + 543) % 100).padStart(2, '0')}`;
++}
++const thaiLong = (iso: string) =>
++  new Date(iso).toLocaleDateString('th-TH', {
++    day: '2-digit',
++    month: 'short',
++    year: 'numeric',
++  });
++
++function naText(it: ChecklistItemDto) {
++  return it.key === 'others' ? '' : it.key === 'psa' ? 'เฉพาะผู้ชาย' : 'เฉพาะผู้หญิง';
++}
++function result(it: ChecklistItemDto) {
++  if (it.na) return 'N/A';
++  if (!it.date) return 'รอผล';
++  return it.decision === 'pass' ? 'ผ่าน' : it.decision === 'fail' ? 'ไม่ผ่าน' : 'รอตัดสิน';
++}
++
++function Table({ title, items }: { title: string; items: ChecklistItemDto[] }) {
++  let last: string | undefined;
++  return (
++    <table
++      style={{
++        width: '100%',
++        borderCollapse: 'collapse',
++        tableLayout: 'fixed',
++      }}
++    >
++      <colgroup>
++        <col style={{ width: '36%' }} />
++        <col style={{ width: '17%' }} />
++        <col style={{ width: '30%' }} />
++        <col style={{ width: '17%' }} />
++      </colgroup>
++      <thead>
++        <tr>
++          <th
++            colSpan={4}
++            style={{
++              ...head,
++              background: '#e5e7eb',
++              textAlign: 'left',
++              fontSize: 12.5,
++              fontWeight: 700,
++            }}
++          >
++            {title}
++          </th>
++        </tr>
++        <tr>
++          <th style={{ ...head, textAlign: 'left' }}>รายการ</th>
++          <th style={{ ...head, textAlign: 'left' }}>วันที่</th>
++          <th style={{ ...head, textAlign: 'left' }}>ผล / comment</th>
++          <th style={{ ...head, textAlign: 'center' }}>สรุป</th>
++        </tr>
++      </thead>
++      <tbody>
++        {items.map((it) => {
++          const g = it.group && it.group !== last ? it.group : null;
++          last = it.group;
++          const r = result(it);
++          const c = it.na ? muted : INK;
++          return [
++            g && (
++              <tr key={`g-${g}`}>
++                <td colSpan={4} style={group}>
++                  {g}
++                </td>
++              </tr>
++            ),
++            <tr key={it.key}>
++              <td
++                style={{
++                  ...cellBase,
++                  color: c,
++                  paddingLeft: it.group ? 12 : 5,
++                }}
++              >
++                {it.label}
++              </td>
++              <td style={{ ...cellBase, color: c }}>{it.na ? '' : dmy(it.date)}</td>
++              <td style={{ ...cellBase, color: c }}>{it.na ? naText(it) : [it.comment, it.decision === 'fail' ? it.note : ''].filter(Boolean).join(' · ')}</td>
++              <td
++                style={{
++                  ...cellBase,
++                  textAlign: 'center',
++                  color: r === 'ไม่ผ่าน' ? '#b91c1c' : c,
++                  fontWeight: r === 'ไม่ผ่าน' ? 700 : 400,
++                }}
++              >
++                {r}
++              </td>
++            </tr>,
++          ];
++        })}
++      </tbody>
++    </table>
++  );
++}
++
++export function PreKtChecklistPaper({ pair, evaluator = 'นพ.สมเกียรติ วงศ์ไทย' }: { pair: PairChecklistDto; evaluator?: string }) {
++  const rs = checklistSummary(pair.recipientItems);
++  const ds = checklistSummary(pair.donorItems);
++  const fails = [...pair.recipientItems.map((x) => ['Recipient', x] as const), ...pair.donorItems.map((x) => ['Donor', x] as const)].filter(([, x]) => x.decision === 'fail');
++  const allPass = rs.pass === rs.total && ds.pass === ds.total;
++  const sex = (s: string) => (s === 'male' ? 'ชาย' : 'หญิง');
++  return (
++    <A4Page>
++      <Row gap={14} style={{ alignItems: 'center' }}>
++        <LogoBox />
++        <div style={{ flex: 1, textAlign: 'center' }}>
++          <div style={{ fontSize: 12.5 }}>หน่วยปลูกถ่ายไต โรงพยาบาลมหาวิทยาลัยนเรศวร</div>
++          <div style={{ fontSize: 19, fontWeight: 700 }}>Pre-KT evaluation check lists</div>
++          <div style={{ fontSize: 11.5, color: '#374151' }}>Living donor kidney transplantation · ความพร้อมก่อนปลูกถ่ายไตของคู่ผู้รับ–ผู้บริจาค</div>
++        </div>
++        <div style={{ width: 118 }} />
++      </Row>
++      <div style={{ borderTop: `1px solid ${INK}`, margin: '2px 0' }} />
++      <div
++        style={{
++          display: 'grid',
++          gridTemplateColumns: '1fr 1fr',
++          rowGap: 2,
++          columnGap: 16,
++          fontSize: 12.5,
++        }}
++      >
++        <span>
++          <b>Recipient</b> {pair.recipient.name} · HN {pair.recipient.hn}
++        </span>
++        <span>
++          อายุ {pair.recipient.age} ปี · {sex(pair.recipient.sex)} · กรุ๊ปเลือด {pair.recipient.bloodGroup}
++          {pair.recipient.rh}
++        </span>
++        <span>
++          <b>Donor</b> {pair.donor.name} · HN {pair.donor.hn}
++        </span>
++        <span>
++          อายุ {pair.donor.age} ปี · {sex(pair.donor.sex)} · กรุ๊ปเลือด {pair.donor.bloodGroup}
++          {pair.donor.rh} · {pair.donor.relation}
++        </span>
++        <span style={{ color: '#374151' }}>อัปเดตผลจาก iMed {thaiLong(pair.syncedAt)}</span>
++      </div>
++      <div
++        style={{
++          display: 'grid',
++          gridTemplateColumns: '1fr 1fr',
++          gap: 14,
++          alignItems: 'start',
++        }}
++      >
++        <Table title="1. Recipient" items={pair.recipientItems} />
++        <Table title="2. Donor" items={pair.donorItems} />
++      </div>
++      <div style={{ fontSize: 12.5 }}>
++        <b>
++          สรุป Recipient: ผ่าน {rs.pass} · ไม่ผ่าน {rs.fail} · รอผล {rs.waiting} | Donor: ผ่าน {ds.pass} · ไม่ผ่าน {ds.fail} · รอผล {ds.waiting}
++        </b>
++        <div style={{ color: '#374151' }}>
++          {allPass ? 'ผ่านครบทุกรายการ' : 'ยังไม่ผ่านครบ'}
++          {fails.map(([side, x]) => ` · ${x.label} (${side}): ${[x.comment, x.note].filter(Boolean).join(' — ') || 'ไม่ผ่าน'}`).join('')}
++        </div>
++      </div>
++      <div style={{ flex: 1 }} />
++      <div style={{ alignSelf: 'flex-end', textAlign: 'center', fontSize: 12.5 }}>
++        <div>ลงชื่อ ........................................ แพทย์ผู้ประเมิน</div>
++        <div>
++          ({evaluator}) วันที่ {thaiLong(new Date().toISOString())}
++        </div>
++      </div>
++      <Row style={{ fontSize: 10, color: muted, justifyContent: 'space-between' }}>
++        <span>พิมพ์จากระบบ KT Follow-up · {thaiLong(new Date().toISOString())}</span>
++        <span>หน้า 1/1</span>
++      </Row>
++    </A4Page>
++  );
++}
+diff --git a/src/components/stage/postop/RcDonorForm.tsx b/src/components/stage/postop/RcDonorForm.tsx
+new file mode 100644
+index 0000000..98d4ae5
+--- /dev/null
++++ b/src/components/stage/postop/RcDonorForm.tsx
+@@ -0,0 +1,318 @@
++import type { ReactNode } from 'react';
++import { Activity, Building2, Link2, ShieldCheck } from 'lucide-react';
++import type { BloodGroup, PersonRef } from '@/types';
++import type { RcDonorRecord } from '@/services/api/postopApi';
++import { FormShell } from '@/components/forms/FormShell';
++import { FormLoading, Seg } from '@/components/forms/FormBits';
++import { DataTag, Field, Select, TextInput } from '@/components/ui/Form';
++import { A4Page, LogoBox, Row, tableStyle, td } from '@/components/paper/Paper';
++import { aboCompatible, hlaLocusMismatch } from '@/lib/status';
++import { cn, fullName, thaiDate } from '@/lib/format';
++import { usePostop } from './common';
++
++const LOCI = ['A', 'B', 'DR', 'DQ'] as const;
++type Locus = (typeof LOCI)[number];
++const NEG_POS = ['Negative', 'Positive'] as const;
++const NP_TONES = {
++  Negative: { bg: '#dcfce7', fg: '#166534' },
++  Positive: { bg: '#fee2e2', fg: '#b91c1c' },
++};
++
++/** mismatch ต่อ locus + รวม (DQ นับเมื่อมีทั้งสองฝั่ง) */
++function mismatch(f: RcDonorRecord) {
++  const per = Object.fromEntries(LOCI.map((l) => [l, hlaLocusMismatch(f.hla[l], f.recipientHla?.[l])])) as Record<Locus, number | null>;
++  const ready = per.A !== null && per.B !== null && per.DR !== null;
++  const total = ready ? (per.A ?? 0) + (per.B ?? 0) + (per.DR ?? 0) + (per.DQ ?? 0) : null;
++  const text = ready ? LOCI.map((l) => (per[l] === null ? 'x' : per[l])).join('-') : '—';
++  return { per, total, text };
++}
++
++function aboText(f: RcDonorRecord, recipient: BloodGroup) {
++  if (!f.abo) return '—';
++  return aboCompatible(f.abo, recipient) ? `เข้ากันได้ (${f.abo} → ${recipient})` : `ไม่เข้ากัน (${f.abo} → ${recipient}) · ABOi`;
++}
++
++const hlaLine = (h?: Partial<Record<Locus, readonly string[]>>) =>
++  h
++    ? LOCI.map((l) => {
++        const v = (h[l] ?? []).filter(Boolean);
++        return v.length ? `${l} ${v.join(', ')}` : '';
++      })
++        .filter(Boolean)
++        .join(' · ') || '—'
++    : '—';
++
++/** 3.2 ข้อมูลผู้บริจาค (สภากาชาด) — กรอกหลังผ่าตัด */
++export function RcDonorForm({ person, filled, onSaved }: { person: PersonRef; filled: boolean; onSaved?: () => void }) {
++  const { data: f, patch, save, info } = usePostop<RcDonorRecord>('recipient', person, 'rcDonor', filled);
++  if (!f) return <FormLoading />;
++  const mm = mismatch(f);
++  const abo = aboText(f, person.bloodGroup);
++  const aboBad = !!f.abo && !aboCompatible(f.abo, person.bloodGroup);
++  const setHla = (l: Locus, i: 0 | 1, v: string) =>
++    patch({
++      hla: {
++        ...f.hla,
++        [l]: (i === 0 ? [v, f.hla[l][1]] : [f.hla[l][0], v]) as [string, string],
++      },
++    });
++  const t = (k: keyof RcDonorRecord) => ({
++    value: f[k] as string,
++    onChange: (e: { target: { value: string } }) => patch({ [k]: e.target.value } as Partial<RcDonorRecord>),
++  });
++
++  const rows: [string, [string, string][]][] = [
++    [
++      '1. ข้อมูลผู้บริจาค',
++      [
++        ['รหัสผู้บริจาค (สภากาชาด)', f.redCrossCode],
++        ['โรงพยาบาลต้นทาง', f.sourceHospital],
++        ['วันที่ได้รับไต', f.receivedDate ? thaiDate(f.receivedDate) : ''],
++        ['อายุ / เพศ', [f.age && `${f.age} ปี`, f.sex === 'male' ? 'ชาย' : f.sex === 'female' ? 'หญิง' : ''].filter(Boolean).join(' · ')],
++        ['สาเหตุการเสียชีวิต', f.causeOfDeath],
++      ],
++    ],
++    [
++      '2. ความเข้ากันทางภูมิคุ้มกัน',
++      [
++        ['ABO / Rh ผู้บริจาค → ผู้รับ', f.abo ? `${f.abo}${f.rh} → ${person.bloodGroup}${person.rh} · ${abo}` : ''],
++        ['HLA ผู้บริจาค', hlaLine(f.hla)],
++        ['HLA ผู้รับ (iMed)', hlaLine(f.recipientHla)],
++        ['HLA mismatch (A-B-DR-DQ)', mm.total === null ? '' : `${mm.text} (รวม ${mm.total})`],
++        ['Crossmatch (CDC)', f.crossmatch],
++        ['PRA / DSA', [f.pra && `${f.pra}%`, f.dsa && `DSA ${f.dsa}`].filter(Boolean).join(' · ')],
++      ],
++    ],
++    [
++      '3. ข้อมูลไตที่ได้รับ',
++      [
++        ['Creatinine ผู้บริจาค', f.donorCr ? `${f.donorCr} mg/dL` : ''],
++        ['CMV IgG (D / R)', f.cmv],
++        ['Cold ischemia time', f.cit],
++      ],
++    ],
++  ];
++
++  const preview = (
++    <A4Page>
++      <Row gap={14} style={{ alignItems: 'center' }}>
++        <LogoBox />
++        <div style={{ flex: 1, textAlign: 'center' }}>
++          <div style={{ fontSize: 12.5 }}>หน่วยปลูกถ่ายไต โรงพยาบาลมหาวิทยาลัยนเรศวร</div>
++          <div style={{ fontSize: 18, fontWeight: 700 }}>บันทึกข้อมูลผู้บริจาคไต (สภากาชาด)</div>
++          <div style={{ fontSize: 11.5, color: '#374151' }}>Deceased donor kidney transplantation · กรอกหลังผ่าตัด</div>
++        </div>
++        <div style={{ width: 118 }} />
++      </Row>
++      <div style={{ borderTop: '1px solid #111827', margin: '2px 0' }} />
++      <div
++        style={{
++          display: 'grid',
++          gridTemplateColumns: '1fr 1fr',
++          columnGap: 16,
++        }}
++      >
++        <span>
++          ผู้รับ {fullName(person)} · HN {person.hn}
++        </span>
++        <span>
++          อายุ {person.age} ปี · กรุ๊ปเลือด {person.bloodGroup}
++          {person.rh}
++        </span>
++        <span>วันที่ผ่าตัด {person.stageDates.surgery ? thaiDate(person.stageDates.surgery) : '—'}</span>
++      </div>
++      {rows.map(([title, kv]) => (
++        <table key={title} style={tableStyle}>
++          <tbody>
++            <tr>
++              <td colSpan={2} style={{ ...td, background: '#e5e7eb', fontWeight: 700 }}>
++                {title}
++              </td>
++            </tr>
++            {kv.map(([k, v]) => (
++              <tr key={k}>
++                <td style={{ ...td, width: 230, background: '#f8fafc' }}>{k}</td>
++                <td style={{ ...td, fontWeight: 600 }}>{v || ' '}</td>
++              </tr>
++            ))}
++          </tbody>
++        </table>
++      ))}
++      <div style={{ flex: 1 }} />
++      <div style={{ alignSelf: 'flex-end', textAlign: 'center' }}>
++        <div>ลงชื่อ ........................................ ผู้บันทึก</div>
++        <div>วันที่ {thaiDate(f.date)}</div>
++      </div>
++    </A4Page>
++  );
++
++  return (
++    <FormShell
++      title="ข้อมูลผู้บริจาค (สภากาชาด)"
++      desc="3.2 ผ่าตัด · กรอกหลังบันทึกการผ่าตัด · ข้อมูลที่สภากาชาดส่งมาพร้อมไต"
++      icon={Building2}
++      gradient={['#8b5cf6', '#6d28d9']}
++      patient={person}
++      dateLabel="วันที่บันทึก"
++      date={f.date}
++      onDate={(date) => patch({ date })}
++      preview={preview}
++      onSave={async (draft) => {
++        await save();
++        if (!draft) onSaved?.();
++      }}
++      savedInfo={info}
++      fileName={`KT-redcross-donor-${person.hn}`}
++    >
++      <Card icon={Building2} tint="#ede9fe" fg="#6d28d9" title="ข้อมูลผู้บริจาค" sub="จากเอกสารสภากาชาดที่มากับไต">
++        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
++          <Field label="รหัสผู้บริจาค (สภากาชาด)" required>
++            <TextInput placeholder="เช่น DD-2569-0142" {...t('redCrossCode')} />
++          </Field>
++          <Field label="โรงพยาบาลต้นทาง">
++            <TextInput {...t('sourceHospital')} />
++          </Field>
++          <Field label="วันที่ได้รับไต">
++            <TextInput type="date" {...t('receivedDate')} />
++          </Field>
++          <Field label="อายุ (ปี)">
++            <TextInput inputMode="numeric" {...t('age')} />
++          </Field>
++          <Field label="เพศ">
++            <Select {...t('sex')}>
++              <option value="">— เลือก —</option>
++              <option value="male">ชาย</option>
++              <option value="female">หญิง</option>
++            </Select>
++          </Field>
++          <Field label="สาเหตุการเสียชีวิต">
++            <TextInput {...t('causeOfDeath')} />
++          </Field>
++        </div>
++      </Card>
++
++      <Card icon={Link2} tint="#dbeafe" fg="#2563eb" title="ความเข้ากันทางภูมิคุ้มกัน" sub="HLA ผู้รับดึงจาก iMed · mismatch คำนวณให้อัตโนมัติ">
++        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
++          <Field label="ABO / Rh ผู้บริจาค" required>
++            <div className="flex gap-2">
++              <Select {...t('abo')}>
++                <option value="">ABO</option>
++                {(['O', 'A', 'B', 'AB'] as const).map((g) => (
++                  <option key={g}>{g}</option>
++                ))}
++              </Select>
++              <Select className="!w-[92px] shrink-0" {...t('rh')}>
++                <option value="">Rh</option>
++                <option>+</option>
++                <option>-</option>
++              </Select>
++            </div>
++          </Field>
++          <Field label="ABO ผู้รับ" tag="reg">
++            <TextInput disabled value={`${person.bloodGroup}${person.rh}`} />
++          </Field>
++          <Field label="ความเข้ากันของ ABO" tag="auto">
++            <TextInput disabled value={abo} className={cn(aboBad && '!text-red-700')} />
++          </Field>
++        </div>
++
++        <div className="overflow-x-auto rounded-[10px] border border-slate-200">
++          <table className="w-full min-w-[560px] text-[13px]">
++            <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
++              <tr>
++                <th className="px-3 py-2 text-left">Locus</th>
++                <th className="px-3 py-2 text-left">ผู้บริจาค (สภากาชาด)</th>
++                <th className="px-3 py-2 text-left">
++                  <span className="inline-flex items-center gap-1.5">
++                    ผู้รับ <DataTag kind="his" />
++                  </span>
++                </th>
++                <th className="px-3 py-2 text-center">Mismatch</th>
++              </tr>
++            </thead>
++            <tbody>
++              {LOCI.map((l) => {
++                const m = mm.per[l];
++                return (
++                  <tr key={l} className="border-t border-slate-100">
++                    <td className="px-3 py-1.5 font-semibold">{l}</td>
++                    <td className="px-3 py-1.5">
++                      <div className="flex gap-1.5">
++                        {([0, 1] as const).map((i) => (
++                          <TextInput key={i} className="!h-8 !w-[84px]" aria-label={`HLA-${l} ผู้บริจาค ${i + 1}`} value={f.hla[l][i]} onChange={(e) => setHla(l, i, e.target.value)} />
++                        ))}
++                      </div>
++                    </td>
++                    <td className="px-3 py-1.5">
++                      <div className="flex gap-1.5">
++                        {[0, 1].map((i) => (
++                          <span key={i} className="flex h-8 w-[84px] items-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-2.5 text-slate-500">
++                            {f.recipientHla?.[l]?.[i] || '—'}
++                          </span>
++                        ))}
++                      </div>
++                    </td>
++                    <td className="px-3 py-1.5 text-center">{m === null ? <span className="text-xs text-slate-400">—</span> : <span className={cn('inline-grid h-6 min-w-6 place-items-center rounded-full px-2 text-xs font-bold', m ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-700')}>{m}</span>}</td>
++                  </tr>
++                );
++              })}
++            </tbody>
++          </table>
++        </div>
++        <div className="flex flex-wrap items-center gap-2.5 rounded-[10px] bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-800">
++          <span className="font-semibold">HLA mismatch (A-B-DR-DQ)</span>
++          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-blue-700">{mm.text}</span>
++          <span className="text-[12.5px]">{mm.total === null ? 'กรอก HLA ผู้บริจาค A, B, DR ให้ครบเพื่อคำนวณ' : `รวม ${mm.total}`}</span>
++          {!f.recipientHla && <span className="text-[12.5px] text-amber-700">· ยังไม่มี HLA ผู้รับใน iMed</span>}
++        </div>
++
++        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
++          <Field label="Crossmatch (CDC)">
++            <Seg value={f.crossmatch} options={NEG_POS} tones={NP_TONES} width={200} onChange={(v) => patch({ crossmatch: v })} />
++          </Field>
++          <Field label="PRA (%)" hint={f.recipientPra !== undefined ? `iMed ล่าสุด ${f.recipientPra}%` : undefined}>
++            <TextInput inputMode="decimal" {...t('pra')} />
++          </Field>
++          <Field label="DSA">
++            <Seg value={f.dsa} options={NEG_POS} tones={NP_TONES} width={200} onChange={(v) => patch({ dsa: v })} />
++          </Field>
++        </div>
++      </Card>
++
++      <Card icon={Activity} tint="#dcfce7" fg="#16a34a" title="ข้อมูลไตที่ได้รับ">
++        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
++          <Field label="Creatinine ผู้บริจาค (mg/dL)">
++            <TextInput inputMode="decimal" {...t('donorCr')} />
++          </Field>
++          <Field label="CMV IgG (D / R)">
++            <TextInput placeholder="เช่น D+ / R+" {...t('cmv')} />
++          </Field>
++          <Field label="Cold ischemia time">
++            <TextInput placeholder="เช่น 14 ชม. 30 นาที" {...t('cit')} />
++          </Field>
++        </div>
++      </Card>
++
++      <p className="flex items-center gap-2 rounded-[10px] border border-violet-200 bg-violet-50 px-3 py-2.5 text-[12.5px] text-violet-800">
++        <ShieldCheck className="h-4 w-4 shrink-0" /> เมื่อบันทึก → สร้างรายการในเมนูผู้บริจาค › “ไตจากสภากาชาด” อัตโนมัติ และผูกกับผู้รับรายนี้
++      </p>
++    </FormShell>
++  );
++}
++
++function Card({ icon: Icon, tint, fg, title, sub, children }: { icon: typeof Building2; tint: string; fg: string; title: string; sub?: string; children: ReactNode }) {
++  return (
++    <section className="flex flex-col gap-3.5 rounded-[14px] border border-slate-200 bg-white p-[18px]">
++      <div className="flex items-center gap-2.5">
++        <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: tint, color: fg }}>
++          <Icon className="h-4 w-4" />
++        </span>
++        <div>
++          <h3 className="text-[15px] font-bold">{title}</h3>
++          {sub && <p className="text-xs text-slate-500">{sub}</p>}
++        </div>
++      </div>
++      {children}
++    </section>
++  );
++}
+diff --git a/src/components/stage/postop/SurgeryPanel.tsx b/src/components/stage/postop/SurgeryPanel.tsx
+index cf097c6..4018113 100644
+--- a/src/components/stage/postop/SurgeryPanel.tsx
++++ b/src/components/stage/postop/SurgeryPanel.tsx
+@@ -1,19 +1,91 @@
+-import { Activity, Building2, FileText, Link2, Scissors } from 'lucide-react';
++import { useEffect, useState } from 'react';
++import { Activity, Building2, FileText, Scissors } from 'lucide-react';
+ import type { PersonKind, PersonRef } from '@/types';
+-import type { SurgeryRecord } from '@/services/api/postopApi';
++import { postopApi, type SurgeryRecord } from '@/services/api/postopApi';
+ import { FormShell } from '@/components/forms/FormShell';
+ import { FormLoading } from '@/components/forms/FormBits';
+ import { Field, TextInput, Textarea } from '@/components/ui/Form';
+ import { Badge, TONES } from '@/components/ui/Badge';
+-import { Button } from '@/components/ui/Button';
+ import { Bars } from '@/components/charts/Bars';
+ import { A4Page, LogoBox, Row, tableStyle, td } from '@/components/paper/Paper';
+ import { fullName, thaiDate } from '@/lib/format';
+-import { usePostop } from './common';
++import { SubNav, usePostop } from './common';
++import { RcDonorForm } from './RcDonorForm';
+ 
+ type K = keyof SurgeryRecord;
+ 
+-export function SurgeryPanel({ person, kind, filled }: { person: PersonRef; kind: PersonKind; filled: boolean }) {
++interface P {
++  person: PersonRef;
++  kind: PersonKind;
++  filled: boolean;
++}
++
++/**
++ * ขั้นตอน “ผ่าตัด”
++ * - ผู้รับที่ได้ไตจากสภากาชาด: มีขั้นตอนย่อย 3.1 บันทึกการผ่าตัด → 3.2 ข้อมูลผู้บริจาค (สภากาชาด) · 3.2 เปิดเมื่อบันทึก 3.1 แล้ว
++ * - ผู้รับที่มีผู้บริจาคมีชีวิต / ผู้บริจาค: ฟอร์มเดียว (ไม่มีขั้นตอนย่อย)
++ */
++export function SurgeryPanel({ person, kind, filled }: P) {
++  const rc = kind === 'recipient' && person.caseType === 'redcross';
++  if (!rc) return <SurgeryForm person={person} kind={kind} filled={filled} />;
++  return <RedCrossSurgery person={person} kind={kind} filled={filled} />;
++}
++
++function RedCrossSurgery({ person, kind, filled }: P) {
++  const [state, setState] = useState<{
++    surgery: boolean;
++    donor: boolean;
++  } | null>(null);
++  const [sel, setSel] = useState<'surgery' | 'rcDonor'>('surgery');
++  useEffect(() => {
++    let alive = true;
++    Promise.all([postopApi.get(kind, person, 'surgery', filled), postopApi.get(kind, person, 'rcDonor', filled)]).then(([s, d]) => {
++      if (!alive) return;
++      const st = {
++        surgery: !!s.savedAt,
++        donor: !!d.savedAt && !!(d.data as { redCrossCode?: string }).redCrossCode,
++      };
++      setState(st);
++      setSel(st.surgery && !st.donor ? 'rcDonor' : 'surgery');
++    });
++    return () => {
++      alive = false;
++    };
++  }, [kind, person, filled]);
++  if (!state) return <FormLoading />;
++  const items = [
++    {
++      key: 'surgery',
++      num: '3.1',
++      title: 'บันทึกการผ่าตัด',
++      sub: 'ศัลยแพทย์และทีมผ่าตัด',
++      icon: Scissors,
++      tint: '#dbeafe',
++      fg: '#2563eb',
++      done: state.surgery,
++    },
++    {
++      key: 'rcDonor',
++      num: '3.2',
++      title: 'ข้อมูลผู้บริจาค (สภากาชาด)',
++      sub: 'กรอกหลังผ่าตัด',
++      icon: Building2,
++      tint: '#ede9fe',
++      fg: '#6d28d9',
++      done: state.donor,
++      pending: state.surgery && !state.donor,
++      locked: !state.surgery,
++      lockedHint: 'เปิดให้กรอกหลังบันทึก 3.1 บันทึกการผ่าตัด',
++    },
++  ];
++  return (
++    <SubNav items={items} sel={sel} onSel={(k) => setSel(k as typeof sel)} footer="3.2 เปิดให้กรอกหลังบันทึก 3.1 · ผู้รับที่มีผู้บริจาคมีชีวิตไม่มีขั้นตอนย่อยนี้">
++      {sel === 'surgery' ? <SurgeryForm person={person} kind={kind} filled={filled} onSaved={() => setState((s) => (s ? { ...s, surgery: true } : s))} /> : <RcDonorForm person={person} filled={filled} onSaved={() => setState((s) => (s ? { ...s, donor: true } : s))} />}
++    </SubNav>
++  );
++}
++
++function SurgeryForm({ person, kind, filled, onSaved }: P & { onSaved?: () => void }) {
+   const { data: f, patch, save, info } = usePostop<SurgeryRecord>(kind, person, 'surgery', filled);
+   if (!f) return <FormLoading />;
+   const donor = kind === 'donor';
+@@ -91,7 +163,7 @@ export function SurgeryPanel({ person, kind, filled }: { person: PersonRef; kind
+   return (
+     <FormShell
+       title="บันทึกการผ่าตัด"
+-      desc={`ขั้นตอนนี้ยังไม่มีขั้นตอนย่อย · บันทึกโดยศัลยแพทย์และทีมผ่าตัด${donor ? ' · ผู้บริจาค' : ''}`}
++      desc={rc ? '3.1 ผ่าตัด · บันทึกโดยศัลยแพทย์และทีมผ่าตัด · บันทึกแล้วจึงกรอก 3.2 ข้อมูลผู้บริจาคได้' : `ขั้นตอนนี้ไม่มีขั้นตอนย่อย · บันทึกโดยศัลยแพทย์และทีมผ่าตัด${donor ? ' · ผู้บริจาค' : ''}`}
+       icon={Scissors}
+       gradient={['#0ea5e9', '#2563eb']}
+       patient={person}
+@@ -99,7 +171,10 @@ export function SurgeryPanel({ person, kind, filled }: { person: PersonRef; kind
+       date={f.date}
+       onDate={(date) => patch({ date })}
+       preview={preview}
+-      onSave={() => save()}
++      onSave={async (draft) => {
++        await save();
++        if (!draft) onSaved?.();
++      }}
+       savedInfo={info}
+       fileName={`KT-surgery-${person.hn}`}
+     >
+@@ -140,7 +215,14 @@ export function SurgeryPanel({ person, kind, filled }: { person: PersonRef; kind
+           </h3>
+           {!donor && f.graft && <Badge label={f.graft} tone={TONES.green} className="w-fit" />}
+           <p className="text-xs font-semibold text-slate-500">Creatinine (mg/dL) · POD 0–7</p>
+-          <Bars height={110} data={creat.map((v, i) => ({ label: `D${i}`, value: v, color: i >= 4 ? '#2563eb' : '#93c5fd' }))} />
++          <Bars
++            height={110}
++            data={creat.map((v, i) => ({
++              label: `D${i}`,
++              value: v,
++              color: i >= 4 ? '#2563eb' : '#93c5fd',
++            }))}
++          />
+           <div className="grid grid-cols-8 gap-1">
+             {f.creat.map((c, i) => (
+               <input key={i} value={c} onChange={(e) => setCreat(i, e.target.value)} className="h-8 w-full rounded-md border border-slate-300 px-1 text-center text-xs outline-none focus:border-primary" aria-label={`Creatinine D${i}`} />
+@@ -161,36 +243,6 @@ export function SurgeryPanel({ person, kind, filled }: { person: PersonRef; kind
+             ))}
+         </section>
+       </div>
+-
+-      {rc && (
+-        <section className="flex flex-col gap-4 rounded-2xl border-[1.5px] border-violet-300 bg-white p-5">
+-          <div className="flex flex-wrap items-center gap-3">
+-            <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-violet-100 text-violet-700">
+-              <Building2 className="h-5 w-5" />
+-            </span>
+-            <div className="flex-1">
+-              <p className="text-base font-bold">ข้อมูลผู้บริจาค (สภากาชาด)</p>
+-              <p className="text-[12.5px] text-slate-500">เปิดให้กรอกหลังบันทึกการผ่าตัด · เฉพาะผู้รับที่ไม่มีผู้บริจาคมีชีวิต</p>
+-            </div>
+-            <Badge label="field รอกำหนด" tone={TONES.violet} />
+-          </div>
+-          <div className="grid gap-3 sm:grid-cols-3">
+-            {['รหัสผู้บริจาค (สภากาชาด)', 'โรงพยาบาลต้นทาง', 'อายุ / เพศ', 'กรุ๊ปเลือด', 'HLA', 'สาเหตุการเสียชีวิต'].map((l) => (
+-              <Field key={l} label={l}>
+-                <TextInput placeholder="field รอกำหนด" className="!border-dashed" />
+-              </Field>
+-            ))}
+-          </div>
+-          <p className="flex items-center gap-2 rounded-[10px] border border-violet-200 bg-violet-50 px-3 py-2.5 text-[12.5px] text-violet-800">
+-            <Link2 className="h-4 w-4" /> เมื่อบันทึก → สร้างรายการในเมนูผู้บริจาค › “ไตจากสภากาชาด” อัตโนมัติ และผูกกับผู้รับรายนี้
+-          </p>
+-          <div className="flex justify-end">
+-            <Button variant="indigo" size="sm">
+-              บันทึกข้อมูลผู้บริจาค
+-            </Button>
+-          </div>
+-        </section>
+-      )}
+     </FormShell>
+   );
+ }
+diff --git a/src/components/stage/postop/common.tsx b/src/components/stage/postop/common.tsx
+index 3d17f9a..3f6a59d 100644
+--- a/src/components/stage/postop/common.tsx
++++ b/src/components/stage/postop/common.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useState, type ReactNode } from 'react';
+ import { motion } from 'framer-motion';
+-import { Check, ChevronsLeft, type LucideIcon } from 'lucide-react';
++import { Check, ChevronsLeft, Lock, type LucideIcon } from 'lucide-react';
+ import type { PersonKind, PersonRef } from '@/types';
+ import { postopApi, type PostopSection } from '@/services/api/postopApi';
+ import { Badge, TONES } from '@/components/ui/Badge';
+@@ -41,10 +41,15 @@ export interface SubItem {
+   fg: string;
+   badge?: number;
+   done?: boolean;
++  /** ยังเปิดไม่ได้ (เช่น ต้องบันทึกขั้นตอนก่อนหน้าก่อน) */
++  locked?: boolean;
++  lockedHint?: string;
++  /** รอกรอก (จุดส้ม) */
++  pending?: boolean;
+ }
+ 
+-/** เมนูขั้นตอนย่อยด้านซ้าย (พับได้) — ใช้กับ ก่อนกลับบ้าน / ติดตาม OPD */
+-export function SubNav({ items, sel, onSel, children }: { items: SubItem[]; sel: string; onSel: (k: string) => void; children: ReactNode }) {
++/** เมนูขั้นตอนย่อยด้านซ้าย (พับได้) — ใช้กับ ผ่าตัด (สภากาชาด) / ก่อนกลับบ้าน / ติดตาม OPD */
++export function SubNav({ items, sel, onSel, children, footer }: { items: SubItem[]; sel: string; onSel: (k: string) => void; children: ReactNode; footer?: ReactNode }) {
+   const [collapsed, setCollapsed] = useState(false);
+   const done = items.filter((i) => i.done).length;
+   return (
+@@ -65,7 +70,7 @@ export function SubNav({ items, sel, onSel, children }: { items: SubItem[]; sel:
+           </button>
+         </div>
+         {items.map((it, i) => (
+-          <button key={it.key} type="button" title={it.title} onClick={() => onSel(it.key)} className={cn('relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left', i > 0 && 'mt-0.5')}>
++          <button key={it.key} type="button" title={it.locked ? it.lockedHint : it.title} disabled={it.locked} onClick={() => onSel(it.key)} className={cn('relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50', i > 0 && 'mt-0.5')}>
+             {sel === it.key && <motion.span layoutId="postop-sub" className="absolute inset-0 rounded-xl bg-indigo-50" />}
+             <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-[10px]" style={{ background: it.tint, color: it.fg }}>
+               <it.icon className="h-[18px] w-[18px]" />
+@@ -79,17 +84,22 @@ export function SubNav({ items, sel, onSel, children }: { items: SubItem[]; sel:
+                   </span>
+                   <span className="block truncate text-xs text-slate-400">{it.sub}</span>
+                 </span>
+-                {it.badge ? (
++                {it.locked ? (
++                  <Lock className="relative h-4 w-4 text-slate-400" />
++                ) : it.badge ? (
+                   <span className="relative grid h-[22px] w-[22px] place-items-center rounded-full bg-red-500 text-[11px] font-bold text-white">{it.badge}</span>
+                 ) : it.done ? (
+                   <span className="relative grid h-[22px] w-[22px] place-items-center rounded-full bg-green-600">
+                     <Check className="h-3 w-3 text-white" strokeWidth={3} />
+                   </span>
++                ) : it.pending ? (
++                  <span className="relative mx-[7px] block h-2 w-2 rounded-full bg-amber-500" />
+                 ) : null}
+               </>
+             )}
+           </button>
+         ))}
++        {footer && !collapsed && <p className="px-2.5 pb-1 pt-2 text-[11.5px] leading-snug text-slate-500">{footer}</p>}
+       </motion.nav>
+       <div className="min-w-0 flex-1">
+         <motion.div key={sel} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
+diff --git a/src/lib/status.ts b/src/lib/status.ts
+index 8038681..455f6a6 100644
+--- a/src/lib/status.ts
++++ b/src/lib/status.ts
+@@ -56,6 +56,14 @@ export function stageIndex(key: StageKey): number {
+   return STAGES.findIndex((s) => s.key === key);
+ }
+ 
++/** HLA mismatch ต่อ locus = antigen ของผู้บริจาค (ไม่นับซ้ำ) ที่ผู้รับไม่มี · ค่าว่างไม่นับ */
++export function hlaLocusMismatch(donor: readonly string[] | undefined, recipient: readonly string[] | undefined): number | null {
++  const d = [...new Set((donor ?? []).map((x) => x.trim()).filter(Boolean))];
++  const r = (recipient ?? []).map((x) => x.trim()).filter(Boolean);
++  if (!d.length || !r.length) return null;
++  return d.filter((a) => !r.includes(a)).length;
++}
++
+ /** ABO: ผู้บริจาค → ผู้รับ เข้ากันได้หรือไม่ */
+ export function aboCompatible(donor: string, recipient: string): boolean {
+   if (donor === 'O') return true;
+diff --git a/src/modules/matching/pages/InProgress.tsx b/src/modules/matching/pages/InProgress.tsx
+index 3cd9ba1..526ca83 100644
+--- a/src/modules/matching/pages/InProgress.tsx
++++ b/src/modules/matching/pages/InProgress.tsx
+@@ -2,7 +2,7 @@ import { SuccessDialog } from '@/components/brand/BuddyStates';
+ import { useEffect, useState } from 'react';
+ import { Link, useSearchParams } from 'react-router-dom';
+ import { AnimatePresence, motion } from 'framer-motion';
+-import { ArrowRight, CircleCheck, CircleMinus, CircleX, Clock, Database, EyeOff, Hourglass, Link2, Save, Search } from 'lucide-react';
++import { ArrowRight, CircleCheck, CircleMinus, CircleX, ClipboardList, Clock, Database, EyeOff, Hourglass, Link2, Save, Search } from 'lucide-react';
+ import type { ChecklistDecision, ChecklistItemDto, MatchResult, MatchingInProgressDto, PairChecklistDto } from '@/types';
+ import { useCrumbs } from '@/components/layout/crumbs';
+ import { PageHeader } from '@/components/ui/PageHeader';
+@@ -15,6 +15,8 @@ import { useAsync } from '@/hooks/useAsync';
+ import { checklistSummary, matchingApi } from '@/services/api/matchingApi';
+ import { cn, durationSince } from '@/lib/format';
+ import { QTag, elapsed, thaiDateTime } from '../components/shared';
++import { ExportMenu, ModeToggle, PreviewCanvas, PrintArea, type ViewMode } from '@/components/forms/PreviewExport';
++import { PreKtChecklistPaper } from '@/components/paper/PreKtChecklistPaper';
+ 
+ type Tab = 'living' | 'redcross';
+ 
+@@ -60,6 +62,7 @@ function LivingTab({ pairs: fetched, initial }: { pairs: PairChecklistDto[] | nu
+   const [draft, setDraft] = useState<PairChecklistDto | null>(null);
+   const [saving, setSaving] = useState(false);
+   const [toast, setToast] = useState(false);
++  const [mode, setMode] = useState<ViewMode>('edit');
+ 
+   useEffect(() => {
+     if (!pairs?.length) return;
+@@ -72,7 +75,12 @@ function LivingTab({ pairs: fetched, initial }: { pairs: PairChecklistDto[] | nu
+   if (!pairs.length) return <EmptyState icon={Link2} title="ไม่มีคู่ผู้บริจาคมีชีวิตที่อยู่ระหว่างตรวจ" />;
+ 
+   const list = pairs.filter((p) => `${p.recipient.name} ${p.donor.name}`.includes(q));
+-  const setItem = (side: 'recipientItems' | 'donorItems', key: string, patch: Partial<ChecklistItemDto>) => draft && setDraft({ ...draft, [side]: draft[side].map((x) => (x.key === key ? { ...x, ...patch } : x)) });
++  const setItem = (side: 'recipientItems' | 'donorItems', key: string, patch: Partial<ChecklistItemDto>) =>
++    draft &&
++    setDraft({
++      ...draft,
++      [side]: draft[side].map((x) => (x.key === key ? { ...x, ...patch } : x)),
++    });
+ 
+   async function save() {
+     if (!draft) return;
+@@ -133,26 +141,50 @@ function LivingTab({ pairs: fetched, initial }: { pairs: PairChecklistDto[] | nu
+             </div>
+           </div>
+ 
+-          <div className="grid gap-3.5 xl:grid-cols-2">
+-            <ChecklistColumn title="Recipient" fg="#1d4ed8" bg="#eff6ff" items={draft.recipientItems} onChange={(k, p) => setItem('recipientItems', k, p)} />
+-            <ChecklistColumn title="Donor" fg="#0f766e" bg="#f0fdfa" items={draft.donorItems} onChange={(k, p) => setItem('donorItems', k, p)} />
++          {/* Pre-KT evaluation check lists — สลับกรอกข้อมูล / Preview + Export (ใช้ UI เดียวกับฟอร์มขั้นตอนย่อย) */}
++          <div className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3">
++            <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-indigo-50 text-brand-indigo">
++              <ClipboardList className="h-5 w-5" />
++            </span>
++            <div className="min-w-0 flex-1">
++              <p className="text-[15px] font-bold">Pre-KT evaluation check lists</p>
++              <p className="text-[12.5px] text-slate-500">ผลจาก iMed + แพทย์ตัดสิน · Preview / Export เป็นแบบฟอร์มกระดาษได้</p>
++            </div>
++            <ModeToggle id="pre-kt" mode={mode} onChange={setMode} />
++            <ExportMenu fileName={`Pre-KT-checklist-${draft.recipient.hn}-${draft.donor.hn}`} title="Pre-KT evaluation check lists" />
+           </div>
++          <PrintArea>
++            <PreKtChecklistPaper pair={draft} />
++          </PrintArea>
+ 
+-          <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+-            <Database className="h-3.5 w-3.5 text-slate-400" />
+-            <span className="text-xs text-slate-400">อัปเดตจาก iMed ล่าสุด {thaiDateTime(draft.syncedAt)} · ข้อที่ไม่ตรงกับฟอร์ม 1.5/1.4 รอถามหน้างาน</span>
+-            <span className="flex-1" />
+-            <AnimatePresence>
+-              {toast && (
+-                <motion.span initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="text-[13px] font-semibold text-green-700">
+-                  ✓ บันทึกแล้ว
+-                </motion.span>
+-              )}
+-            </AnimatePresence>
+-            <Button icon={Save} disabled={saving} onClick={save}>
+-              {saving ? 'กำลังบันทึก…' : 'บันทึกผลการตัดสิน'}
+-            </Button>
+-          </div>
++          {mode === 'preview' ? (
++            <PreviewCanvas note="Preview ใช้ผลการตัดสินที่แสดงอยู่บนหน้าจอ · กด “บันทึกผลการตัดสิน” ในโหมดกรอกข้อมูลเพื่อบันทึกเข้าระบบ">
++              <PreKtChecklistPaper pair={draft} />
++            </PreviewCanvas>
++          ) : (
++            <>
++              <div className="grid gap-3.5 xl:grid-cols-2">
++                <ChecklistColumn title="Recipient" fg="#1d4ed8" bg="#eff6ff" items={draft.recipientItems} onChange={(k, p) => setItem('recipientItems', k, p)} />
++                <ChecklistColumn title="Donor" fg="#0f766e" bg="#f0fdfa" items={draft.donorItems} onChange={(k, p) => setItem('donorItems', k, p)} />
++              </div>
++
++              <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4">
++                <Database className="h-3.5 w-3.5 text-slate-400" />
++                <span className="text-xs text-slate-400">อัปเดตจาก iMed ล่าสุด {thaiDateTime(draft.syncedAt)} · ข้อที่ไม่ตรงกับฟอร์ม 1.5/1.4 รอถามหน้างาน</span>
++                <span className="flex-1" />
++                <AnimatePresence>
++                  {toast && (
++                    <motion.span initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="text-[13px] font-semibold text-green-700">
++                      ✓ บันทึกแล้ว
++                    </motion.span>
++                  )}
++                </AnimatePresence>
++                <Button icon={Save} disabled={saving} onClick={save}>
++                  {saving ? 'กำลังบันทึก…' : 'บันทึกผลการตัดสิน'}
++                </Button>
++              </div>
++            </>
++          )}
+         </div>
+       )}
+     </div>
+@@ -202,7 +234,11 @@ function ChecklistColumn({ title, fg, bg, items, onChange }: { title: string; fg
+                   <p className="text-[11px] text-slate-400">{it.key === 'others' ? '—' : it.key === 'psa' ? 'เฉพาะผู้ชาย' : 'เฉพาะผู้หญิง'}</p>
+                 ) : it.date ? (
+                   <p className="text-[11px] text-slate-500">
+-                    {it.date.split('-').reverse().join('/').replace(/\/(\d{4})$/, (_, y) => `/${(Number(y) + 543) % 100}`)}
++                    {it.date
++                      .split('-')
++                      .reverse()
++                      .join('/')
++                      .replace(/\/(\d{4})$/, (_, y) => `/${(Number(y) + 543) % 100}`)}
+                     {it.comment && <span className={cn('ml-1.5', it.decision === 'fail' ? 'text-red-700' : 'text-slate-400')}>{it.comment}</span>}
+                   </p>
+                 ) : null}
+@@ -372,7 +408,18 @@ function RedCrossTab({ rows, reload }: { rows: MatchingInProgressDto[] | null; r
+                   ).map(([k, Icon, t, sub, fg, ibg, sbg, bd]) => {
+                     const on = result === k;
+                     return (
+-                      <motion.button key={k} type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} onClick={() => setResult(k)} className="flex flex-col items-center gap-1.5 rounded-xl px-3 py-5" style={{ background: on ? sbg : '#fff', border: `${on ? 2 : 1.5}px solid ${on ? bd : '#e2e8f0'}` }}>
++                      <motion.button
++                        key={k}
++                        type="button"
++                        whileHover={{ y: -2 }}
++                        whileTap={{ scale: 0.98 }}
++                        onClick={() => setResult(k)}
++                        className="flex flex-col items-center gap-1.5 rounded-xl px-3 py-5"
++                        style={{
++                          background: on ? sbg : '#fff',
++                          border: `${on ? 2 : 1.5}px solid ${on ? bd : '#e2e8f0'}`,
++                        }}
++                      >
+                         <span className="grid h-10 w-10 place-items-center rounded-full" style={{ background: ibg, color: fg }}>
+                           <Icon className="h-5 w-5" />
+                         </span>
+@@ -404,7 +451,8 @@ function RedCrossTab({ rows, reload }: { rows: MatchingInProgressDto[] | null; r
+                 </label>
+                 {result && (
+                   <p className="flex items-center gap-2 rounded-[10px] bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">
+-                    <ArrowRight className="h-4 w-4" /> หลังบันทึก: ผู้ป่วย{result === 'received' ? 'เปลี่ยนเป็น “รอผ่าตัด”' : 'กลับไปสถานะ “รอไตจากสภากาชาด”'} และบันทึกลงประวัติการจับคู่
++                    <ArrowRight className="h-4 w-4" /> หลังบันทึก: ผู้ป่วย
++                    {result === 'received' ? 'เปลี่ยนเป็น “รอผ่าตัด”' : 'กลับไปสถานะ “รอไตจากสภากาชาด”'} และบันทึกลงประวัติการจับคู่
+                   </p>
+                 )}
+                 <div className="flex justify-end gap-2.5">
+diff --git a/src/services/api/postopApi.ts b/src/services/api/postopApi.ts
+index 1af133a..f100185 100644
+--- a/src/services/api/postopApi.ts
++++ b/src/services/api/postopApi.ts
+@@ -1,4 +1,6 @@
+-import type { PersonKind, PersonRef } from '@/types';
++import type { BloodGroup, HlaTyping, PersonKind, PersonRef } from '@/types';
++import { recipientsDb } from '@/mocks/recipients';
++import { donorsDb } from '@/mocks/donors';
+ import { USE_MOCK, http, mockDelay } from './client';
+ 
+ // ===== ข้อมูลขั้นตอน ผ่าตัด / ก่อนกลับบ้าน / ติดตาม OPD (ยังรอกำหนดแบบฟอร์มจริง — ใช้ตามดีไซน์ใน Figma) =====
+@@ -28,6 +30,34 @@ export interface SurgeryRecord {
+   dialysis: string;
+ }
+ 
++/** 3.2 ข้อมูลผู้บริจาค (สภากาชาด) — กรอกหลังผ่าตัด · เฉพาะผู้รับที่ได้ไตจากสภากาชาด */
++export interface RcDonorRecord {
++  date: string;
++  redCrossCode: string;
++  sourceHospital: string;
++  receivedDate: string;
++  age: string;
++  sex: '' | 'male' | 'female';
++  causeOfDeath: string;
++  abo: '' | BloodGroup;
++  rh: '' | '+' | '-';
++  hla: {
++    A: [string, string];
++    B: [string, string];
++    DR: [string, string];
++    DQ: [string, string];
++  };
++  crossmatch: '' | 'Negative' | 'Positive';
++  pra: string;
++  dsa: '' | 'Negative' | 'Positive';
++  donorCr: string;
++  cmv: string;
++  cit: string;
++  /** HLA / PRA ของผู้รับ (ดึงจาก iMed · ไม่ได้กรอก) */
++  recipientHla?: HlaTyping;
++  recipientPra?: number;
++}
++
+ export interface ChecklistRow {
+   label: string;
+   done: boolean;
+@@ -110,7 +140,7 @@ export interface OpdComplications {
+   rows: Complication[];
+ }
+ 
+-export type PostopSection = 'surgery' | 'dcChecklist' | 'dcSummary' | 'dcMeds' | 'dcFollow' | 'opdVisits' | 'opdMeds' | 'opdComplications';
++export type PostopSection = 'surgery' | 'rcDonor' | 'dcChecklist' | 'dcSummary' | 'dcMeds' | 'dcFollow' | 'opdVisits' | 'opdMeds' | 'opdComplications';
+ 
+ const today = () => new Date().toISOString().slice(0, 10);
+ const addDays = (iso: string, n: number) => {
+@@ -153,6 +183,33 @@ function sample(section: PostopSection, p: PersonRef, kind: PersonKind, filled:
+             dialysis: kind === 'donor' ? '—' : 'ไม่ต้อง',
+           } satisfies SurgeryRecord)
+         : ({ date: today(), donorType: '', donorName: '', surgeon: '', anesthetist: '', duration: '', side: '', cit: '', wit: '', hlaMm: '', induction: '', bloodLoss: '', djStent: '', complication: '', abo: '', notes: '', graft: '', creat: Array(8).fill(''), urineD0: '', tacD5: '', dialysis: '' } satisfies SurgeryRecord);
++    case 'rcDonor': {
++      const r = recipientsDb.find((x) => x.id === p.id);
++      const d = donorsDb.find((x) => x.caseType === 'redcross' && x.recipient.id === p.id);
++      // เดโม: กรอกแล้วถ้าผู้รับผ่านขั้นตอนผ่าตัดไปแล้ว
++      const done = filled && !!p.stageDates.discharge;
++      const empty: [string, string] = ['', ''];
++      return {
++        date: done ? addDays(surg, 1) : today(),
++        redCrossCode: done ? (d?.redCrossCode ?? 'DD-2569-0142') : '',
++        sourceHospital: done ? (d?.sourceHospital ?? 'รพ.พุทธชินราช พิษณุโลก') : '',
++        receivedDate: done ? surg : '',
++        age: done ? String(d?.age ?? 34) : '',
++        sex: done ? (d?.sex ?? 'male') : '',
++        causeOfDeath: done ? 'Traumatic brain injury' : '',
++        abo: done ? (d?.bloodGroup ?? p.bloodGroup) : '',
++        rh: done ? '+' : '',
++        hla: done ? { A: ['2', '24'], B: ['46', '13'], DR: ['9', '15'], DQ: ['3', '6'] } : { A: empty, B: empty, DR: empty, DQ: empty },
++        crossmatch: done ? 'Negative' : '',
++        pra: done ? String(r?.pra ?? 0) : '',
++        dsa: done ? 'Negative' : '',
++        donorCr: done ? '0.9' : '',
++        cmv: done ? 'D+ / R+' : '',
++        cit: done ? '14 ชม. 30 นาที' : '',
++        recipientHla: r?.hla,
++        recipientPra: r?.pra,
++      } satisfies RcDonorRecord;
++    }
+     case 'dcChecklist': {
+       const labels =
+         kind === 'donor'
+@@ -244,6 +301,56 @@ export const postopApi = {
+     if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/postop/${section}`, { method: 'PUT', body: JSON.stringify(data) });
+     const savedAt = new Date().toISOString();
+     store.set(key(kind, id, section), { data, savedAt });
++    if (section === 'rcDonor') upsertRedCrossDonor(id, data as RcDonorRecord);
+     return mockDelay(savedAt, 350);
+   },
+ };
++
++/** เดโม: บันทึก 3.2 → สร้าง/อัปเดตรายการในเมนูผู้บริจาค › ไตจากสภากาชาด และผูกกับผู้รับ (ฝั่ง backend ทำใน transaction เดียวกัน) */
++function upsertRedCrossDonor(recipientId: string, f: RcDonorRecord) {
++  const r = recipientsDb.find((x) => x.id === recipientId);
++  if (!r) return;
++  const code = f.redCrossCode || `DD-${new Date().getFullYear() + 543}-NEW`;
++  const ex = donorsDb.find((x) => x.caseType === 'redcross' && x.recipient.id === recipientId);
++  const patch = {
++    redCrossCode: code,
++    sourceHospital: f.sourceHospital,
++    lastName: code,
++    age: Number(f.age) || 0,
++    sex: f.sex || 'male',
++    bloodGroup: f.abo || r.bloodGroup,
++    rh: f.rh || '+',
++    recipientSurgeryDate: r.stageDates.surgery,
++  } as const;
++  if (ex) {
++    Object.assign(ex, patch);
++    return;
++  }
++  const now = new Date().toISOString().slice(0, 10);
++  donorsDb.unshift({
++    id: `dd-${code.toLowerCase()}`,
++    hn: '',
++    prefix: '',
++    firstName: 'ผู้บริจาคสภากาชาด',
++    ...patch,
++    caseType: 'redcross',
++    status: 'postop',
++    statusSince: now,
++    registeredAt: now,
++    relation: 'จัดสรรโดยสภากาชาด',
++    recipient: {
++      id: r.id,
++      name: `${r.prefix}${r.firstName} ${r.lastName}`,
++      hn: r.hn,
++      bloodGroup: r.bloodGroup,
++      rh: r.rh,
++      status: r.status,
++    },
++    phone: '—',
++    nationalId: '—',
++    birthDate: '',
++    address: '—',
++    physician: r.physician,
++    stageDates: { register: now },
++  });
++}
+-- 
+2.43.0
+

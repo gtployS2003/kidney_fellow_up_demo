@@ -43,7 +43,7 @@ const ORD = ['Negative', 'Trace', '1+', '2+', '3+'];
 export const LAB_DEFS: Def[] = [
   { key: 'cr', group: 'Renal function', name: 'Creatinine', thai: 'ค่าการทำงานของไต', unit: 'mg/dL', ref: '0.5 – 1.1', lo: 0.5, hi: 1.1, decimals: 1 },
   { key: 'bun', group: 'Renal function', name: 'BUN', thai: 'ของเสียในเลือด', unit: 'mg/dL', ref: '7 – 20', lo: 7, hi: 20, decimals: 0 },
-  { key: 'egfr', group: 'Renal function', name: 'eGFR', thai: 'อัตราการกรองของไต', unit: 'mL/min', ref: '> 60', lo: 60, hi: null, decimals: 0 },
+  { key: 'egfr', group: 'Renal function', name: 'eGFR (CKD-EPI)', thai: 'อัตราการกรองของไต', unit: 'mL/min/1.73m²', ref: '> 60', lo: 60, hi: null, decimals: 0 },
   { key: 'na', group: 'Electrolytes', name: 'Sodium', thai: 'โซเดียม (เกลือ)', unit: 'mmol/L', ref: '135 – 145', lo: 135, hi: 145, decimals: 0 },
   { key: 'k', group: 'Electrolytes', name: 'Potassium', thai: 'โพแทสเซียม', unit: 'mmol/L', ref: '3.5 – 5.1', lo: 3.5, hi: 5.1, decimals: 1 },
   { key: 'mg', group: 'Electrolytes', name: 'Magnesium', thai: 'แมกนีเซียม', unit: 'mg/dL', ref: '1.7 – 2.4', lo: 1.7, hi: 2.4, decimals: 1 },
@@ -51,6 +51,7 @@ export const LAB_DEFS: Def[] = [
   { key: 'wbc', group: 'CBC', name: 'WBC', thai: 'เม็ดเลือดขาว', unit: '×10³/µL', ref: '4.5 – 11', lo: 4.5, hi: 11, decimals: 1 },
   { key: 'plt', group: 'CBC', name: 'Platelet', thai: 'เกล็ดเลือด', unit: '×10³/µL', ref: '150 – 450', lo: 150, hi: 450, decimals: 0 },
   { key: 'tac', group: 'Drug level', name: 'Tacrolimus (trough)', thai: 'ระดับยากดภูมิ', unit: 'ng/mL', ref: 'เป้า 8 – 10', lo: 8, hi: 10, target: true, decimals: 1 },
+  { key: 'csa', group: 'Drug level', name: 'Cyclosporine (C0)', thai: 'ระดับยากดภูมิ', unit: 'ng/mL', ref: 'เป้า 100 – 200', lo: 100, hi: 200, target: true, decimals: 0 },
   { key: 'uprot', group: 'Urine', name: 'UA protein', thai: 'โปรตีนในปัสสาวะ', unit: '', ref: 'Negative', lo: 0, hi: 0, ordinal: ORD, decimals: 0 },
 ];
 
@@ -155,6 +156,7 @@ export function labHistoryFor(kind: PersonKind, id: string): LabHistoryDto {
   const tac = surgery && kind === 'recipient' ? tacFor(id, surgery, postDays) : null;
   const series: LabSeriesDto[] = [];
   for (const def of LAB_DEFS) {
+    if (def.key === 'csa') continue; // เดโม: ผู้ป่วยตัวอย่างใช้ Tacrolimus ทั้งหมด · ของจริงแสดงตามยาที่ iMed ส่งมา
     if (def.key === 'tac') {
       if (!tac || !surgery) continue;
       const map = new Map(tac.points.map((p) => [p.date, p.level]));

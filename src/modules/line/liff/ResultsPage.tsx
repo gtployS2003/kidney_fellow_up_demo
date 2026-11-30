@@ -19,7 +19,8 @@ type Tone = 'green' | 'orange' | 'teal' | 'slate';
 /** หลังบริจาคไต ค่าเหล่านี้เปลี่ยนเล็กน้อยเป็นเรื่องปกติ */
 const DONOR_EXPECTED = ['cr', 'bun', 'egfr'];
 /** LINE OA แสดง trend เฉพาะ Creatinine · eGFR · ระดับยากดภูมิ */
-const LINE_KEYS = ['cr', 'egfr', 'tac'];
+const LINE_KEYS = ['cr', 'egfr', 'tac', 'csa'];
+const DRUG_KEYS = ['tac', 'csa'];
 
 /** เมนู “ผลตรวจของฉัน” (เดิม “ค่าไต”) — ผลแล็บ · ระดับยา (ผู้รับหลังผ่าตัด, ไม่แสดงตัวเลข) · ที่ฉันบันทึก */
 export function MyResultsPage({ p, tab: initial }: { p: Persona; tab?: string }) {
@@ -41,7 +42,7 @@ export function MyResultsPage({ p, tab: initial }: { p: Persona; tab?: string })
     <LiffShell title="ผลตรวจของฉัน" sub={sub} onClose={closeLiff}>
       <div className="flex flex-col gap-3">
         <LTabs items={tabs} value={tab} onChange={setTab} />
-        {tab === 'lab' && (h ? <LabTab h={h} donor={p.kind === 'donor'} postop={p.postop} onOpen={(k) => (k === 'tac' && hasDrug ? setTab('drug') : setDetail(k))} /> : <LiffLoading />)}
+        {tab === 'lab' && (h ? <LabTab h={h} donor={p.kind === 'donor'} postop={p.postop} onOpen={(k) => (DRUG_KEYS.includes(k) && hasDrug ? setTab('drug') : setDetail(k))} /> : <LiffLoading />)}
         {tab === 'drug' && <DrugTab id={p.id} onAdherence={() => setTab('mine')} />}
         {tab === 'mine' && <MineTab p={p} />}
       </div>
@@ -52,7 +53,7 @@ export function MyResultsPage({ p, tab: initial }: { p: Persona; tab?: string })
 // ================= ผลแล็บ =================
 /** เหลือเฉพาะ Creatinine · eGFR · ระดับยากดภูมิ (เฉพาะผู้รับหลังผ่าตัด) และรายการรอผลของค่าเหล่านี้ */
 function lineOnly(h: LabHistoryDto, drug: boolean): LabHistoryDto {
-  const series = LINE_KEYS.map((k) => h.series.find((s) => s.key === k)).filter((s): s is LabSeriesDto => !!s && (s.key !== 'tac' || drug));
+  const series = LINE_KEYS.map((k) => h.series.find((s) => s.key === k)).filter((s): s is LabSeriesDto => !!s && (!DRUG_KEYS.includes(s.key) || drug));
   const names = series.map((s) => s.name.split(' ')[0].toLowerCase());
   return { ...h, series, pending: h.pending.filter((x) => names.some((n) => x.name.toLowerCase().startsWith(n))) };
 }
@@ -113,7 +114,7 @@ function LabTab({ h, donor, postop, onOpen }: { h: LabHistoryDto; donor: boolean
               .map((s, i) => {
                 const v = lastVal(s);
                 const t = statusOf(s, v, donor);
-                const hideNumber = s.key === 'tac';
+                const hideNumber = DRUG_KEYS.includes(s.key);
                 const vals = s.values.filter((x): x is number => x !== null).slice(-6);
                 return (
                   <motion.button key={s.key} whileTap={{ scale: 0.98 }} type="button" onClick={() => onOpen(s.key)} className={cn('flex w-full items-center gap-2.5 py-3 text-left', i > 0 && 'border-t border-slate-100')}>

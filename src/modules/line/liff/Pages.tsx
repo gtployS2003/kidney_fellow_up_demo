@@ -482,7 +482,7 @@ export function FollowUpPage({ p }: { p: Persona }) {
         </LCard>
         {data && (
           <div className="grid grid-cols-3 gap-2">
-            {data.items.filter((x) => ['Creatinine', 'eGFR', 'Tacrolimus (trough)', 'Hemoglobin'].includes(x.name)).slice(0, 3).map((x) => (
+            {data.items.filter((x) => ['Creatinine', 'eGFR (CKD-EPI)', 'Tacrolimus (trough)', 'Hemoglobin'].includes(x.name)).slice(0, 3).map((x) => (
               <LCard key={x.name} className="flex flex-col gap-1 !p-3">
                 <span className="text-[11px] text-slate-400">{x.name.split(' ')[0]}</span>
                 <b className="text-[18px] text-blue-900">{x.value}</b>
