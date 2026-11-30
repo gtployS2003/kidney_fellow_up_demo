@@ -27,6 +27,12 @@ export function mockDelay<T>(value: T, ms = 350): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
 }
 
+/** เวลาจำลองการดึงข้อมูลจาก iMed API (เดโม) — ส่วนที่ต้อง download จาก iMed หน่วง 3 วินาที */
+export const IMED_DELAY_MS = 3000;
+export function imedDelay<T>(value: T): Promise<T> {
+  return mockDelay(value, IMED_DELAY_MS);
+}
+
 export function toQuery(params: Record<string, string | undefined>): string {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {

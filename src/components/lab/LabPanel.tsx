@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { AlertTriangle, Clock, FlaskConical } from 'lucide-react';
 import type { PersonKind } from '@/types';
 import { DataTag, Select } from '@/components/ui/Form';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { useAsync } from '@/hooks/useAsync';
 import { labApi } from '@/services/api/appointmentApi';
 import { cn, thaiDate } from '@/lib/format';
@@ -24,7 +24,7 @@ function LabTable({ kind, id, toggle }: { kind: PersonKind; id: string; toggle: 
   const [date, setDate] = useState<string | undefined>(undefined);
   const { data, loading } = useAsync(() => labApi.latest(kind, id, date), [kind, id, date]);
 
-  if (!data) return <Skeleton className="h-[520px] rounded-2xl" />;
+  if (!data) return <ImedLoading what="ผลแล็บ" api="GetLabHDResult" className="min-h-[520px]" />;
   const groups = [...new Set(data.items.map((i) => i.group))];
   const prevDate = data.dates[data.dates.indexOf(data.reportedAt.slice(0, 10)) + 1];
 

@@ -5,10 +5,11 @@ import type { DrugLevelDto, PersonKind } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { DataTag } from '@/components/ui/Form';
 import { Segmented } from '@/components/ui/Segmented';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TrendChart, type TrendBand } from '@/components/charts/TrendChart';
 import { downloadCsv } from '@/components/forms/exporters';
+import { useDownload } from '@/components/brand/BuddyStates';
 import { useAsync } from '@/hooks/useAsync';
 import { drugApi } from '@/services/api/appointmentApi';
 import { cn, thaiDate } from '@/lib/format';
@@ -22,7 +23,7 @@ const BLUE = '#2563eb';
 export function DrugLevelPanel({ id, kind = 'recipient' }: { id: string; kind?: PersonKind }) {
   const { data, loading } = useAsync(() => drugApi.levels(id, kind), [id, kind]);
   const [range, setRange] = useState<Range>('3m');
-  if (loading && data === null) return <Skeleton className="h-[640px] rounded-2xl" />;
+  if (loading && data === null) return <ImedLoading what="ระดับยาและขนาดยา" api="GetLabHDResult · GetDrugHD" className="min-h-[640px]" />;
   if (!data && kind === 'donor')
     return (
       <EmptyState
@@ -35,6 +36,7 @@ export function DrugLevelPanel({ id, kind = 'recipient' }: { id: string; kind?: 
 }
 
 function DrugView({ d, range, setRange }: { d: DrugLevelDto | null | undefined; range: Range; setRange: (r: Range) => void }) {
+  const { download, dialog } = useDownload('ระดับยากดภูมิ');
   if (!d) return <EmptyState icon={Pill} title="ยังไม่มีผลระดับยากดภูมิ" description="ระดับยาจะเริ่มแสดงหลังผ่าตัดปลูกถ่ายไต เมื่อมีผลจาก iMed" />;
   const today = dayNum(new Date().toISOString());
   const s0 = dayNum(d.surgeryDate);
@@ -182,9 +184,10 @@ function DrugView({ d, range, setRange }: { d: DrugLevelDto | null | undefined; 
 
         <div className="flex items-center gap-2">
           <p className="flex-1 text-sm font-bold">ผลระดับยาทุกครั้ง</p>
-          <button type="button" onClick={exportCsv} className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
+          <button type="button" onClick={() => download(exportCsv, 'กำลังดาวน์โหลดไฟล์ CSV…')} className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
+          {dialog}
         </div>
         <div className="overflow-x-auto rounded-[10px] border border-slate-200">
           <table className="w-full min-w-[720px] text-left text-[13px]">

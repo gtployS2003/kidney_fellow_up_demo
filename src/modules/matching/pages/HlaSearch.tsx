@@ -1,5 +1,5 @@
 import { BusyDialog } from '@/components/brand/BuddyStates';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Dna, EyeOff, Info, Link2, RotateCcw, Search, SearchX, X } from 'lucide-react';
@@ -13,7 +13,6 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Box } from '@/components/forms/FormBits';
 import { matchingApi } from '@/services/api/matchingApi';
 import { cn, durationSince } from '@/lib/format';
-import { aboCompatible } from '@/lib/status';
 import { HlaChips } from '../components/shared';
 
 const emptyQuery = (): HlaQuery => ({ abo: '', A: ['', ''], B: ['', ''], DR: ['', ''], DQ: ['', ''] });
@@ -32,22 +31,35 @@ export default function HlaSearch() {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
-  const canSearch = q.A.some(Boolean) || q.B.some(Boolean) || q.DR.some(Boolean);
+  const hasHla = q.A.some(Boolean) || q.B.some(Boolean) || q.DR.some(Boolean);
+  const canSearch = hasHla || !!q.abo;
+  /** HLA ของผลค้นหาที่แสดงอยู่ (ใช้ตัดสินว่าแสดง mismatch ได้ไหม) */
+  const [searchedHla, setSearchedHla] = useState(false);
   const setAllele = (locus: 'A' | 'B' | 'DR' | 'DQ', i: number, v: string) => {
     const cur = (q[locus] ?? ['', '']) as [string, string];
     const next: [string, string] = i === 0 ? [v, cur[1]] : [cur[0], v];
     setQ({ ...q, [locus]: next });
   };
 
-  async function search() {
+  async function search(query: HlaQuery = q) {
     setLoading(true);
     setSel(null);
     try {
-      setResults(await matchingApi.searchHla({ ...q, DQ: useDq ? q.DQ : undefined }));
+      setResults(await matchingApi.searchHla({ ...query, DQ: useDq ? query.DQ : undefined }));
+      setSearchedHla(query.A.some(Boolean) || query.B.some(Boolean) || query.DR.some(Boolean));
     } finally {
       setLoading(false);
     }
   }
+
+  // เลือกกรุ๊ปเลือดผู้บริจาค → แสดงผู้รับที่รับกรุ๊ปนั้นได้ทันที (ยังไม่ต้องกรอก HLA)
+  const qRef = useRef(q);
+  qRef.current = q;
+  useEffect(() => {
+    if (q.abo) search(qRef.current);
+    else if (!hasHla) setResults(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.abo]);
   function open(c: MatchCandidateDto) {
     setSel(c);
     setChecks(CHECKS.map(() => false));
@@ -91,17 +103,34 @@ export default function HlaSearch() {
             <AlleleInput key={l} label={`HLA-${l}`} value={q[l]} onChange={(i, v) => setAllele(l, i, v)} />
           ))}
           <div className={cn('transition-opacity', !useDq && 'opacity-50')}>
-            <AlleleInput label="HLA-DQ" value={q.DQ ?? ['', '']} disabled={!useDq} onChange={(i, v) => setAllele('DQ', i, v)} extra={<button type="button" onClick={() => setUseDq(!useDq)} className="text-[11px] font-semibold text-primary">{useDq ? 'ปิด' : 'เปิดใช้'}</button>} />
+            <AlleleInput
+              label="HLA-DQ"
+              value={q.DQ ?? ['', '']}
+              disabled={!useDq}
+              onChange={(i, v) => setAllele('DQ', i, v)}
+              extra={
+                <button type="button" onClick={() => setUseDq(!useDq)} className="text-[11px] font-semibold text-primary">
+                  {useDq ? 'ปิด' : 'เปิดใช้'}
+                </button>
+              }
+            />
           </div>
           <span className="flex-1" />
-          <Button variant="secondary" icon={RotateCcw} onClick={() => { setQ(emptyQuery()); setResults(null); setSel(null); }}>
+          <Button
+            variant="secondary"
+            icon={RotateCcw}
+            onClick={() => {
+              setQ(emptyQuery());
+              setResults(null);
+              setSel(null);
+            }}
+          >
             ล้าง
           </Button>
-          <Button icon={Search} disabled={!canSearch || loading} onClick={search}>
+          <Button icon={Search} disabled={!canSearch || loading} onClick={() => search()}>
             ค้นหา
           </Button>
         </div>
-        <AboRecipients donor={q.abo} />
       </div>
 
       <AnimatePresence>
@@ -122,7 +151,7 @@ export default function HlaSearch() {
       <div className="flex items-start gap-5">
         <div className="flex min-w-0 flex-1 flex-col gap-3.5 rounded-2xl border border-slate-200 bg-white p-5">
           {results === null && !loading ? (
-            <EmptyState icon={Dna} title="กรอก HLA ที่สภากาชาดแจ้ง แล้วกดค้นหา" description="ระบบจะแสดงผู้ป่วยของเราที่เข้าคู่ได้ เรียงตามจำนวน mismatch" />
+            <EmptyState icon={Dna} title="เลือกกรุ๊ปเลือดผู้บริจาค หรือกรอก HLA แล้วกดค้นหา" description="เลือกกรุ๊ปเลือดแล้วจะแสดงผู้รับที่รับกรุ๊ปนั้นได้ทันที · กรอก HLA เพิ่มเพื่อเรียงตามจำนวน mismatch" />
           ) : loading ? (
             <div className="flex flex-col gap-2">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -135,8 +164,10 @@ export default function HlaSearch() {
             <>
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="flex-1">
-                  <p className="text-base font-bold">ผู้ป่วยที่เข้าคู่ได้ {results!.length} ราย</p>
-                  <p className="text-[12.5px] text-slate-500">เรียงตาม HLA mismatch น้อย → มาก · ABO ไม่เข้ากันซ่อนอัตโนมัติ · แพทย์/พยาบาลเป็นผู้ตัดสิน</p>
+                  <p className="text-base font-bold">
+                    {q.abo ? `ผู้รับที่รับไตกรุ๊ป ${q.abo} ได้` : 'ผู้ป่วยที่เข้าคู่ได้'} {results!.length} ราย
+                  </p>
+                  <p className="text-[12.5px] text-slate-500">{searchedHla ? 'เรียงตาม HLA mismatch น้อย → มาก' : 'เรียงตามกรุ๊ปตรงก่อน → PRA สูง → รอนาน · กรอก HLA แล้วกดค้นหาเพื่อเรียงตาม mismatch'} · ABO ไม่เข้ากันซ่อนอัตโนมัติ · แพทย์/พยาบาลเป็นผู้ตัดสิน</p>
                 </div>
                 <DataTag kind="his" />
               </div>
@@ -176,13 +207,19 @@ export default function HlaSearch() {
                           <span className={cn('block text-[11px]', c.aboIdentical ? 'text-green-700' : 'text-amber-700')}>{c.aboIdentical ? 'ตรงกรุ๊ป' : 'เข้ากันได้'}</span>
                         </span>
                         <HlaChips hla={c.hla} query={qv} />
-                        <span>
-                          <span className={cn('block text-base font-bold', col)}>{c.mismatch.total}/{useDq ? 8 : 6}</span>
-                          <span className="block text-[11px] text-slate-400">
-                            A{c.mismatch.A} B{c.mismatch.B} DR{c.mismatch.DR}
-                            {c.mismatch.DQ !== undefined ? ` DQ${c.mismatch.DQ}` : ''}
+                        {!searchedHla ? (
+                          <span className="text-xs text-slate-400">รอกรอก HLA</span>
+                        ) : (
+                          <span>
+                            <span className={cn('block text-base font-bold', col)}>
+                              {c.mismatch.total}/{useDq ? 8 : 6}
+                            </span>
+                            <span className="block text-[11px] text-slate-400">
+                              A{c.mismatch.A} B{c.mismatch.B} DR{c.mismatch.DR}
+                              {c.mismatch.DQ !== undefined ? ` DQ${c.mismatch.DQ}` : ''}
+                            </span>
                           </span>
-                        </span>
+                        )}
                         <span className="text-[13px]">{c.pra ?? '—'}%</span>
                         <span className="text-[13px]">{durationSince(c.waitingSince)}</span>
                       </motion.button>
@@ -199,13 +236,7 @@ export default function HlaSearch() {
 
         <AnimatePresence>
           {sel && (
-            <motion.aside
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 24 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-              className="sticky top-24 flex w-[400px] shrink-0 flex-col gap-4 rounded-2xl border-[1.5px] border-primary bg-white p-5 shadow-pop"
-            >
+            <motion.aside initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }} className="sticky top-24 flex w-[400px] shrink-0 flex-col gap-4 rounded-2xl border-[1.5px] border-primary bg-white p-5 shadow-pop">
               <div className="flex items-center">
                 <h3 className="flex-1 text-base font-bold">ตรวจสอบก่อนยืนยัน</h3>
                 <button type="button" onClick={() => setSel(null)} className="rounded p-1 text-slate-400 hover:bg-slate-100" aria-label="ปิด">
@@ -291,42 +322,5 @@ function AlleleInput({ label, value, onChange, disabled, extra }: { label: strin
         ))}
       </div>
     </div>
-  );
-}
-
-const ABO_ORDER: BloodGroup[] = ['O', 'A', 'B', 'AB'];
-
-/** ใส่กรุ๊ปเลือดผู้บริจาค → แสดงกรุ๊ปเลือดผู้รับที่รับได้ (ABO-compatible kidney transplantation) */
-function AboRecipients({ donor }: { donor: BloodGroup | '' }) {
-  return (
-    <AnimatePresence initial={false}>
-      {donor && (
-        <motion.div key={donor} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-[13px]">
-            <span className="text-slate-600">
-              ผู้บริจาคกรุ๊ป <b className="text-slate-900">{donor}</b> → ผู้รับที่รับได้
-            </span>
-            {ABO_ORDER.map((g) => {
-              const ok = aboCompatible(donor, g);
-              const same = g === donor;
-              return (
-                <span
-                  key={g}
-                  title={ok ? (same ? 'ตรงกรุ๊ป' : 'เข้ากันได้') : 'ไม่เข้ากัน · ไม่แสดงในผลค้นหา'}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold',
-                    ok ? (same ? 'border-green-300 bg-green-100 text-green-800' : 'border-blue-200 bg-white text-blue-700') : 'border-slate-200 bg-slate-100 text-slate-400 line-through',
-                  )}
-                >
-                  {ok && <Check className="h-3 w-3" strokeWidth={3} />}
-                  {g}
-                </span>
-              );
-            })}
-            <span className="text-xs text-slate-500">· ผลค้นหาแสดงเฉพาะกรุ๊ปที่รับได้ · Rh ไม่ใช้ตัดสิน</span>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }

@@ -12,6 +12,7 @@ import { cn, fullName, thaiDate } from '@/lib/format';
 import { MrbCaseBanner, useMrbCase, useMrbRecord } from '@/modules/mrb/MrbCaseBits';
 import { FORM_META, type GoHla, type PreMrbForm as F } from './data';
 import type { FormProps } from './types';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 
 type Tone = 'blue' | 'rose' | 'violet' | 'cyan' | 'green' | 'indigo' | 'slate' | 'amber';
 const TONE: Record<Tone, { bg: string; fg: string }> = {
@@ -343,7 +344,8 @@ function Inner({ c, rec, kind, done, onSaved, initialMode }: FormProps & { c: Mr
   const { form: f, patch, save, info } = useMrbRecord<F>(c.id, 'preMrb', done, onSaved);
   const { data: sum } = useAsync(() => mrbApi.summary(c), [c.id]);
   const [tab, setTab] = useState<'recipient' | 'donor'>(kind === 'donor' && c.donor ? 'donor' : 'recipient');
-  if (!f || !sum) return <FormLoading />;
+  if (!f) return <FormLoading />;
+  if (!sum) return <ImedLoading what="ข้อมูลสรุป case" api="GetPatientInfoHD · GetLabHDResult" />;
   const s = tab === 'donor' && sum.donor ? sum.donor : sum.recipient;
 
   return (

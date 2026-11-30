@@ -4,7 +4,7 @@ import { doseLogFor, drugLevelFor, labHistoryFor } from '@/mocks/labs';
 import { STATUS_META } from '@/lib/status';
 import { recipientsDb } from '@/mocks/recipients';
 import { donorsDb } from '@/mocks/donors';
-import { USE_MOCK, http, mockDelay, toQuery } from './client';
+import { USE_MOCK, http, imedDelay, mockDelay, toQuery } from './client';
 
 /** module “Appointments” ฝั่ง backend: /api/appointments (นัด KT clinic จาก iMed + นัดที่สร้างในระบบ) */
 export const appointmentApi = {
@@ -15,7 +15,7 @@ export const appointmentApi = {
       throw new Error('IMED-504');
     }
     const rows = appointmentsInRange(from, to);
-    return mockDelay(personId ? rows.filter((r) => r.personId === personId) : rows, 300);
+    return imedDelay(personId ? rows.filter((r) => r.personId === personId) : rows);
   },
 
   async create(dto: AppointmentCreateDto): Promise<AppointmentDto> {
@@ -64,12 +64,12 @@ export const appointmentApi = {
 export const labApi = {
   async latest(kind: PersonKind, id: string, date?: string): Promise<LabResultDto> {
     if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/labs${toQuery({ date })}`);
-    return mockDelay(labFor(kind, id, date), 300);
+    return imedDelay(labFor(kind, id, date));
   },
   /** ผลแล็บย้อนหลังทุกครั้ง (สำหรับกราฟแนวโน้ม): /api/{kind}/{id}/labs/history */
   async history(kind: PersonKind, id: string): Promise<LabHistoryDto> {
     if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/labs/history`);
-    return mockDelay(labHistoryFor(kind, id), 350);
+    return imedDelay(labHistoryFor(kind, id));
   },
 };
 
@@ -77,7 +77,7 @@ export const labApi = {
 export const drugApi = {
   async levels(id: string, kind: PersonKind = 'recipient'): Promise<DrugLevelDto | null> {
     if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/drug-levels`);
-    return mockDelay(kind === 'recipient' ? drugLevelFor(id) : null, 350);
+    return imedDelay(kind === 'recipient' ? drugLevelFor(id) : null);
   },
   /** บันทึกการกินยาจาก LINE รายวัน: /api/{kind}/{id}/dose-log?days= */
   async doseLog(kind: PersonKind, id: string, days: number): Promise<DoseLogDayDto[]> {

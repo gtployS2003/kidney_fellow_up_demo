@@ -15,7 +15,7 @@ import { recipientsDb } from '@/mocks/recipients';
 import { donorsDb } from '@/mocks/donors';
 import { DONOR_CHECKLIST, RECIPIENT_CHECKLIST, buildChecklist, matchHistoryDb, matchingMeta, sendRoundsDb } from '@/mocks/matching';
 import { aboCompatible } from '@/lib/status';
-import { USE_MOCK, http, mockDelay } from './client';
+import { USE_MOCK, http, imedDelay, mockDelay } from './client';
 
 const CURRENT_USER = 'พย.วิภา สุขใจ';
 const name = (r: { prefix: string; firstName: string; lastName: string }) => `${r.prefix}${r.firstName} ${r.lastName}`;
@@ -111,7 +111,8 @@ export const matchingApi = {
           nationalId: r.nationalId,
         };
       })
-      .sort((a, b) => a.mismatch.total - b.mismatch.total || (b.pra ?? 0) - (a.pra ?? 0));
+      // ไม่มี HLA (ค้นด้วยกรุ๊ปเลือดอย่างเดียว) → กรุ๊ปตรงก่อน · PRA สูง · รอนาน
+      .sort((a, b) => a.mismatch.total - b.mismatch.total || Number(b.aboIdentical) - Number(a.aboIdentical) || (b.pra ?? 0) - (a.pra ?? 0) || (a.waitingSince ?? '').localeCompare(b.waitingSince ?? ''));
     return mockDelay(rows, 500);
   },
 
@@ -213,7 +214,7 @@ export const matchingApi = {
 
   async pairs(): Promise<PairChecklistDto[]> {
     if (!USE_MOCK) return http('/matching/pairs');
-    return mockDelay(livingPairs());
+    return imedDelay(livingPairs()); // Pre-KT checklist: ผลตรวจ/วันที่จาก iMed
   },
 
   async savePair(pair: PairChecklistDto): Promise<void> {

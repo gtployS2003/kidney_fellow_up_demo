@@ -3,7 +3,7 @@ import { CalendarDays } from 'lucide-react';
 import type { PersonKind } from '@/types';
 import { Badge, TONES } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { useAsync } from '@/hooks/useAsync';
 import { appointmentApi } from '@/services/api/appointmentApi';
 import { isoDate as iso } from '@/lib/format';
@@ -17,7 +17,7 @@ export function PersonAppointments({ kind, id }: { kind: PersonKind; id: string 
   to.setDate(to.getDate() + 90);
   const { data } = useAsync(() => appointmentApi.range(iso(from), iso(to), id), [id]);
   const today = iso(new Date());
-  if (!data) return <Skeleton className="h-60 rounded-2xl" />;
+  if (!data) return <ImedLoading what="นัดหมาย" api="iMed นัดหมาย KT clinic" />;
   if (!data.length) return <EmptyState icon={CalendarDays} title="ไม่มีนัดหมายในช่วงนี้" action={<Link to="/clinical/appointments" className="text-sm font-semibold text-primary">ไปหน้านัดหมาย</Link>} />;
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">

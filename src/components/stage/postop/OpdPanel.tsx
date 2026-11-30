@@ -6,6 +6,7 @@ import type { OpdVisits } from '@/services/api/postopApi';
 import { imedApi, type ImedComplication, type ImedMedAdjust, type OpdCardDto, type OpdLabGroup } from '@/services/api/imedApi';
 import { FormShell } from '@/components/forms/FormShell';
 import { FormLoading } from '@/components/forms/FormBits';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { A4Page, LogoBox, Row, tableStyle, td, th } from '@/components/paper/Paper';
 import { OpdCardPaper } from '@/components/paper/OpdCardPaper';
 import { useAsync } from '@/hooks/useAsync';
@@ -129,7 +130,7 @@ function OpdCard({ person }: { person: PersonRef }) {
   const { data } = useAsync<OpdCardDto>(() => imedApi.opdCard(person), [person.id]);
   const [idx, setIdx] = useState(0);
   const [all, setAll] = useState(false);
-  if (!data) return <FormLoading />;
+  if (!data) return <ImedLoading what="OPD card KT" api="GetListVisitHD · GetVitalSignHD · GetLabHDResult · GetDrugHD" />;
   const v = data.visits[idx];
   if (!v) return <ImedNotice text="ยังไม่มีข้อมูลการตรวจ OPD ใน iMed" />;
   const { kt, vitals: vs, note, labs, meds, summary } = v;
@@ -418,7 +419,7 @@ function paperTable(person: PersonRef, title: string, cols: string[], rows: stri
 // ================= 2 ยากดภูมิ / การปรับยา (ดูอย่างเดียว) =================
 function MedsAdj({ person, kind, filled }: P) {
   const { data } = useAsync<ImedMedAdjust[]>(() => imedApi.medAdjust(kind, person, filled), [person.id, kind]);
-  if (!data) return <FormLoading />;
+  if (!data) return <ImedLoading what="ประวัติการปรับยา" api="GetDrugHD" />;
   const title = kind === 'donor' ? 'ยา / การปรับยา' : 'ยากดภูมิ / การปรับยา';
   const cols = ['วันที่', 'ยา', 'เดิม', 'ใหม่', 'เหตุผล'];
   const rows = data.map((r) => [thaiDate(r.date), r.drug, r.from, r.to, r.reason]);
@@ -432,7 +433,7 @@ function MedsAdj({ person, kind, filled }: P) {
 // ================= 3 ภาวะแทรกซ้อน / Admit ซ้ำ (ดูอย่างเดียว) =================
 function Comps({ person, kind, filled }: P) {
   const { data } = useAsync<ImedComplication[]>(() => imedApi.complications(kind, person, filled), [person.id, kind]);
-  if (!data) return <FormLoading />;
+  if (!data) return <ImedLoading what="ภาวะแทรกซ้อน / Admit" api="GetListVisitHD" />;
   const cols = ['วันที่', 'ประเภท', 'รายละเอียด', 'Admit'];
   const rows = data.map((r) => [thaiDate(r.date), r.type, r.detail, r.admit]);
   return (

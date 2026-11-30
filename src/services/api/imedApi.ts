@@ -1,5 +1,5 @@
 import type { PersonRef } from '@/types';
-import { USE_MOCK, http, mockDelay } from './client';
+import { USE_MOCK, http, imedDelay } from './client';
 
 // ===== OPD card KT — ดึงจาก iMed (แพทย์/พยาบาลบันทึกใน iMed ตามปกติ · ระบบนี้ดูและพิมพ์ได้อย่างเดียว) =====
 
@@ -140,14 +140,14 @@ function sampleComps(p: PersonRef): ImedComplication[] {
 export const imedApi = {
   async opdCard(p: PersonRef): Promise<OpdCardDto> {
     if (!USE_MOCK) return http(`/imed/recipients/${p.id}/opd-card`);
-    return mockDelay(sampleCard(p), 250);
+    return imedDelay(sampleCard(p));
   },
   async medAdjust(kind: 'recipient' | 'donor', p: PersonRef, filled: boolean): Promise<ImedMedAdjust[]> {
     if (!USE_MOCK) return http(`/imed/${kind === 'recipient' ? 'recipients' : 'donors'}/${p.id}/med-adjust`);
-    return mockDelay(filled && kind === 'recipient' ? sampleMeds(p) : [], 200);
+    return imedDelay(filled && kind === 'recipient' ? sampleMeds(p) : []);
   },
   async complications(kind: 'recipient' | 'donor', p: PersonRef, filled: boolean): Promise<ImedComplication[]> {
     if (!USE_MOCK) return http(`/imed/${kind === 'recipient' ? 'recipients' : 'donors'}/${p.id}/complications`);
-    return mockDelay(filled && kind === 'recipient' ? sampleComps(p) : [], 200);
+    return imedDelay(filled && kind === 'recipient' ? sampleComps(p) : []);
   },
 };

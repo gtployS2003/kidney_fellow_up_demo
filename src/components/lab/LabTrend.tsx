@@ -4,10 +4,11 @@ import { AlertTriangle, ArrowLeft, Clock, Download, FlaskConical, Layers, X } fr
 import type { LabHistoryDto, LabSeriesDto, PersonKind } from '@/types';
 import { DataTag, Select } from '@/components/ui/Form';
 import { Segmented } from '@/components/ui/Segmented';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Sparkline, TrendChart, type TrendPoint } from '@/components/charts/TrendChart';
 import { downloadCsv } from '@/components/forms/exporters';
+import { useDownload } from '@/components/brand/BuddyStates';
 import { useAsync } from '@/hooks/useAsync';
 import { labApi } from '@/services/api/appointmentApi';
 import { cn, thaiDate } from '@/lib/format';
@@ -29,7 +30,7 @@ export function LabTrend({ kind, id, toggle, onOpenDrug }: { kind: PersonKind; i
   const [group, setGroup] = useState<string>('main');
   const [detail, setDetail] = useState<string | null>(null);
 
-  if (!data) return <Skeleton className="h-[640px] rounded-2xl" />;
+  if (!data) return <ImedLoading what="ผลแล็บย้อนหลัง" api="GetLabHDResult" className="min-h-[640px]" />;
   if (!data.dates.length) return <EmptyState icon={FlaskConical} title="ยังไม่มีผลแล็บย้อนหลัง" description="เมื่อมีผลจาก iMed จะแสดงกราฟแนวโน้มที่นี่" />;
 
   const periods = PERIODS.filter((p) => p.value !== 'post' || data.surgeryDate);
@@ -178,6 +179,7 @@ function TrendCard({ h, s, idx, x0, x1, drugLink, donor }: { h: LabHistoryDto; s
 }
 
 function LabTrendDetail({ donor, h, s, period, setPeriod, periods, onBack, onPick, toggle }: { donor: boolean; h: LabHistoryDto; s: LabSeriesDto; period: Period; setPeriod: (p: Period) => void; periods: typeof PERIODS; onBack: () => void; onPick: (k: string) => void; toggle: ReactNode }) {
+  const { download, dialog } = useDownload('ผลแล็บย้อนหลัง');
   const [cmpKey, setCmpKey] = useState<string>(s.key === 'cr' ? (h.series.some((x) => x.key === 'tac') ? 'tac' : donor ? 'egfr' : '') : '');
   const [events, setEvents] = useState(true);
   const idx = periodIndexes(h, period);
@@ -314,9 +316,10 @@ function LabTrendDetail({ donor, h, s, period, setPeriod, periods, onBack, onPic
 
         <div className="flex items-center gap-2">
           <p className="flex-1 text-sm font-bold">ค่าทุกครั้ง</p>
-          <button type="button" onClick={exportCsv} className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
+          <button type="button" onClick={() => download(exportCsv, 'กำลังดาวน์โหลดไฟล์ CSV…')} className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
+          {dialog}
         </div>
         <div className="overflow-x-auto rounded-[10px] border border-slate-200">
           <table className="w-full min-w-[560px] text-left text-[13px]">

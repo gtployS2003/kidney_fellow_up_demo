@@ -8,7 +8,7 @@ import {
 import { bmi, bsa, emptyForm, sampleForm, type AnyForm, type CurrentTxForm, type FormKey, type HistoryForm, type PhysicalForm } from '@/modules/evaluation/forms/data';
 import { thaiDate } from '@/lib/format';
 import { formsApi, type FormRecord } from './formsApi';
-import { USE_MOCK, http, mockDelay } from './client';
+import { USE_MOCK, http, imedDelay, mockDelay } from './client';
 
 /**
  * module “MRB” ฝั่ง backend — เคส MRB ร่วม 1 เคสต่อคู่ผู้รับ–ผู้บริจาค
@@ -145,7 +145,7 @@ export const mrbApi = {
     if (d) out.donor = await summaryOf('donor', d);
     // ความสัมพันธ์ของผู้รับกับ donor = ความสัมพันธ์ที่ผู้บริจาคระบุ
     if (d && r) out.recipient.party = { ...out.recipient.party, relation: d.relation };
-    return mockDelay(out, 250);
+    return imedDelay(out); // สรุป lab / ผลตรวจจาก iMed
   },
 
   async getForm<T extends AnyForm>(caseId: string, key: FormKey, done: boolean): Promise<FormRecord<T>> {

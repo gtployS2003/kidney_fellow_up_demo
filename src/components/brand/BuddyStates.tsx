@@ -50,8 +50,11 @@ export function BusyDialog({ open, title, desc, delay = 300 }: { open: boolean; 
   );
 }
 
+/** เวลาหน่วงตอนดาวน์โหลด/Export ไฟล์ (เดโม) */
+export const DOWNLOAD_DELAY_MS = 3000;
+
 /** รันงาน export โดยแสดง BusyDialog อย่างน้อย minMs แล้วค่อยเรียกงานจริง */
-export function useBusyRun(minMs = 900) {
+export function useBusyRun(minMs = DOWNLOAD_DELAY_MS) {
   const [busy, setBusy] = useState<string | null>(null);
   const run = (title: string, fn: () => void) => {
     setBusy(title);
@@ -78,4 +81,13 @@ export function ErrorState({ title, desc, onRetry, code }: { title: string; desc
       {code && <p className="mt-2 text-xs text-slate-400">รหัสอ้างอิง: {code} · {new Date().toLocaleString('th-TH')} · แจ้งฝ่าย IT หากยังไม่หาย</p>}
     </div>
   );
+}
+
+/** ดาวน์โหลดไฟล์ (CSV ฯลฯ) พร้อมกล่องรอ Kidney Buddy 3 วินาที · วาง {dialog} ไว้ใน JSX ของหน้านั้น */
+export function useDownload(desc?: string) {
+  const { busy, run } = useBusyRun();
+  return {
+    download: (fn: () => void, title = 'กำลังดาวน์โหลดไฟล์…') => run(title, fn),
+    dialog: <BusyDialog open={!!busy} title={busy ?? ''} desc={desc} delay={0} />,
+  };
 }

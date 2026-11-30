@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge, TONES } from '@/components/ui/Badge';
 import { Checkbox, DataTag, Field, Select, TextInput, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { useAsync } from '@/hooks/useAsync';
 import { appointmentApi } from '@/services/api/appointmentApi';
 import { holidayOf } from '@/lib/holidays';
@@ -215,7 +215,7 @@ export default function AppointmentCalendar() {
             </div>
           )}
           <div className="flex max-h-[calc(100vh-280px)] flex-col gap-2 overflow-y-auto pr-1">
-            {loading && <Skeleton className="h-24" />}
+            {loading && <ImedLoading what="นัดหมาย" className="min-h-[200px] border-0 p-4" />}
             <AnimatePresence mode="popLayout">
               {dayRows.map((a, i) => (
                 <motion.div

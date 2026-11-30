@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { DataTag, TextInput, Textarea } from '@/components/ui/Form';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ImedLoading } from '@/components/ui/ImedLoading';
 import { Badge, TONES } from '@/components/ui/Badge';
 import { useAsync } from '@/hooks/useAsync';
 import { checklistSummary, matchingApi } from '@/services/api/matchingApi';
@@ -71,7 +72,7 @@ function LivingTab({ pairs: fetched, initial }: { pairs: PairChecklistDto[] | nu
     setDraft(structuredClone(p));
   }, [pairs, selId]);
 
-  if (!pairs) return <Skeleton className="h-[600px] rounded-2xl" />;
+  if (!pairs) return <ImedLoading what="ผล Pre-KT checklist" api="GetLabHDResult · GetListVisitHD" className="min-h-[600px]" />;
   if (!pairs.length) return <EmptyState icon={Link2} title="ไม่มีคู่ผู้บริจาคมีชีวิตที่อยู่ระหว่างตรวจ" />;
 
   const list = pairs.filter((p) => `${p.recipient.name} ${p.donor.name}`.includes(q));
