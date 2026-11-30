@@ -5,8 +5,3 @@ dist
 .env
 .env.example
 .claude
-
-round18-database-diagram.patch
-round18.1-column-desc-examples.patch
-round18.2-relations.patch
-round18.3-home-center.patch
