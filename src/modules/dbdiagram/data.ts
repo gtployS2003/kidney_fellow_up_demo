@@ -1,4 +1,4 @@
-/* สร้างจาก kt_imed_schema_v6.sql (schema kt ใน DB iMed) — 40 ตาราง · normalized 3NF */
+/* สร้างจาก kt_imed_schema_v6.sql (ฐานข้อมูล KT · schema kt · แยก server จาก iMed) — 40 ตาราง · normalized 3NF */
 export type ColKey = '' | 'PK' | 'FK' | 'PK, FK';
 export interface DbCol { name: string; type: string; nullable: boolean; key: ColKey; ref?: string; def?: string; desc: string; example: string }
 export interface DbTable { id: string; label: string; group: GroupKey; purpose: string; why: string; when: string; usedIn: string[]; cols: DbCol[]; refs: string[] }

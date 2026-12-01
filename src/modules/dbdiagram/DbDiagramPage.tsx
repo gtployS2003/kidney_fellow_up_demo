@@ -28,7 +28,7 @@ interface Box {
 /** ตารางที่ต้องใช้คู่กับ API ของ iMed */
 const IMED_LINK = ['Person', 'ImedLabMap', 'ImedDrugMap'];
 
-/** Database Diagram (schema kt ใน DB iMed) + data dictionary — คลิกตารางเพื่อดูว่าทำหน้าที่อะไร มีไว้ทำไม ใช้ตอนไหน */
+/** Database Diagram (ฐานข้อมูล KT · schema kt) + data dictionary — คลิกตารางเพื่อดูว่าทำหน้าที่อะไร มีไว้ทำไม ใช้ตอนไหน */
 export default function DbDiagramPage() {
   const [sel, setSel] = useState<DbTable | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export default function DbDiagramPage() {
           <Database className="h-5 w-5" />
         </span>
         <div className="flex-1">
-          <p className="font-bold">Database Diagram · schema kt (ในฐานข้อมูล iMed)</p>
+          <p className="font-bold">Database Diagram · ฐานข้อมูล KT (schema kt · แยก server จาก iMed)</p>
           <p className="text-xs text-slate-500">
             v6 (normalized 3NF) · {TABLES.length} ตาราง · {TABLES.reduce((s, t) => s + t.cols.length, 0)} คอลัมน์ · อ่าน/บันทึกผ่าน API เท่านั้น · ข้อมูลที่ iMed มีอยู่แล้วไม่เก็บซ้ำ
           </p>
@@ -202,7 +202,7 @@ export default function DbDiagramPage() {
                 {/* iMed API */}
                 <rect x={COL_X[0]} y={apiY - 40} width={W - 80} height={118} rx={14} fill="#fff7ed" stroke="#fdba74" strokeWidth={1.5} strokeDasharray="6 4" />
                 <text x={COL_X[0] + 18} y={apiY - 16} fontSize={13} fontWeight={700} fill="#c2410c">
-                  «external» iMed API — ไม่เก็บในฐานข้อมูล kt (เรียกสดด้วย token + pid)
+                  «external» iMed API (คนละ server) — ไม่เก็บในฐานข้อมูล KT (เรียกสดด้วย token + pid)
                 </text>
                 {IMED_APIS.map((a, i) => {
                   const w = (W - 80 - 36 - 4 * 12) / 5;
@@ -233,7 +233,7 @@ export default function DbDiagramPage() {
                   <p>• เส้นจาง = ความสัมพันธ์ทั้งหมด ({RELATIONS.length} เส้น) · ชี้/คลิกตาราง → แสดงเฉพาะเส้นของตารางนั้นพร้อม cardinality (1 : N, 1 : 0..1) และตารางอื่นจะจางลง</p>
                   <p>• เส้นทึบ = มี FOREIGN KEY จริง · เส้นประ = อ้างอิงแบบ logical (เช็คในโค้ด ไม่มี FK) เช่น ค่าใน Lookup, รหัสพนักงาน (CreatedBy)</p>
                   <p>
-                    • ทุกตารางอยู่ใน schema <b>kt</b> ของฐานข้อมูล iMed · ระบบอ่าน/บันทึกผ่าน API เท่านั้น
+                    • ทุกตารางอยู่ใน schema <b>kt</b> ของฐานข้อมูล <b>KT</b> (แยก server จาก iMed) · ระบบอ่าน/บันทึกผ่าน KT API (.NET) เท่านั้น
                   </p>
                   <p>• ข้อมูลที่ iMed มี (Lab, ยา, vital sign, นัดหมาย) ไม่เก็บซ้ำ — เก็บแค่ตาราง map item_id และค่าที่แพทย์ตั้ง</p>
                   <p>• ตาราง data dictionary ด้านล่างมีคำอธิบายและตัวอย่างข้อมูลทุกคอลัมน์ · ค่าที่เข้ารหัสแสดงเป็น 0x… → ค่าจริงหลังถอดรหัส</p>
