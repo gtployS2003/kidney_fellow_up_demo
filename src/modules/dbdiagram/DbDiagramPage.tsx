@@ -88,7 +88,7 @@ export default function DbDiagramPage() {
         <div className="flex-1">
           <p className="font-bold">Database Diagram · schema kt (ในฐานข้อมูล iMed)</p>
           <p className="text-xs text-slate-500">
-            v5 · {TABLES.length} ตาราง · {TABLES.reduce((s, t) => s + t.cols.length, 0)} คอลัมน์ · อ่าน/บันทึกผ่าน API เท่านั้น · ข้อมูลที่ iMed มีอยู่แล้วไม่เก็บซ้ำ
+            v6 (normalized 3NF) · {TABLES.length} ตาราง · {TABLES.reduce((s, t) => s + t.cols.length, 0)} คอลัมน์ · อ่าน/บันทึกผ่าน API เท่านั้น · ข้อมูลที่ iMed มีอยู่แล้วไม่เก็บซ้ำ
           </p>
         </div>
         <span className="hidden items-center gap-1.5 text-xs text-slate-500 xl:flex">
@@ -231,7 +231,7 @@ export default function DbDiagramPage() {
                   </p>
                   <p>• กล่องสี = กลุ่มตาราง · การ์ดในกล่อง = 1 ตาราง (ชื่อตาราง + หน้าที่)</p>
                   <p>• เส้นจาง = ความสัมพันธ์ทั้งหมด ({RELATIONS.length} เส้น) · ชี้/คลิกตาราง → แสดงเฉพาะเส้นของตารางนั้นพร้อม cardinality (1 : N, 1 : 0..1) และตารางอื่นจะจางลง</p>
-                  <p>• เส้นทึบ = มี FOREIGN KEY จริง · เส้นประ = อ้างอิงแบบ logical (เช็คในโค้ด ไม่มี FK) เช่น ค่าใน Lookup, LabKey</p>
+                  <p>• เส้นทึบ = มี FOREIGN KEY จริง · เส้นประ = อ้างอิงแบบ logical (เช็คในโค้ด ไม่มี FK) เช่น ค่าใน Lookup, รหัสพนักงาน (CreatedBy)</p>
                   <p>
                     • ทุกตารางอยู่ใน schema <b>kt</b> ของฐานข้อมูล iMed · ระบบอ่าน/บันทึกผ่าน API เท่านั้น
                   </p>

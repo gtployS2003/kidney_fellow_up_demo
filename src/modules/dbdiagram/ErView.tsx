@@ -18,24 +18,28 @@ const ORIGIN = 40;
 
 /** ตำแหน่งตาราง: แต่ละคอลัมน์เรียงจากบนลงล่าง */
 const LAYOUT: string[][] = [
-  ['AppUser', 'StepMaster', 'Lookup'],
-  ['PersonStep', 'LineAccount', 'FluidLog', 'BpLog', 'MedIntakeLog', 'NotifySetting'],
-  ['Person', 'Article', 'ArticleTodo'],
-  ['Form', 'EvalItem', 'ChecklistDecision'],
+  ['AppUser', 'StepMaster', 'Lookup', 'Article', 'ArticleTodo'],
+  ['PersonStep', 'MatchAttempt', 'RedCrossSendRound', 'RedCrossSendItem'],
+  ['LineAccount', 'FluidLog', 'BpLog', 'MedIntakeLog', 'NotifySetting', 'NotifyMedTime'],
+  ['Person', 'ChecklistDecision'],
+  ['Form', 'EvalItem', 'ChecklistItem'],
   ['FormItem', 'FormMed', 'FormCurrentTx', 'FormHistory', 'FormPhysical', 'FormPlan', 'FormPreMrb', 'FormMrb', 'FormSurgery', 'FormRcDonor'],
-  ['ImedLabMap', 'ImedDrugMap', 'DrugTargetRange'],
+  ['FormMrbPlan', 'FormMrbDsa', 'FormHlaMismatch', 'FormSurgeryCr', 'RcDonorHla'],
+  ['LabItem', 'ImedLabMap', 'DrugItem', 'ImedDrugMap', 'DrugTargetRange'],
 ];
 
 /** โหมดทุกคอลัมน์: ตารางสูงขึ้นมาก จึงกระจายเป็นหลายคอลัมน์ให้ภาพไม่ยาวเกิน */
 const LAYOUT_ALL: string[][] = [
   ['AppUser', 'StepMaster', 'Lookup'],
-  ['PersonStep', 'LineAccount', 'FluidLog', 'BpLog', 'MedIntakeLog', 'NotifySetting'],
+  ['PersonStep', 'MatchAttempt', 'RedCrossSendRound', 'RedCrossSendItem'],
+  ['LineAccount', 'FluidLog', 'BpLog', 'MedIntakeLog', 'NotifySetting', 'NotifyMedTime'],
   ['Person'],
-  ['Form', 'EvalItem', 'ChecklistDecision', 'Article', 'ArticleTodo'],
+  ['Form', 'EvalItem', 'ChecklistDecision', 'ChecklistItem', 'Article', 'ArticleTodo'],
   ['FormItem', 'FormMed', 'FormHistory', 'FormPlan', 'FormPreMrb', 'FormPhysical'],
-  ['FormCurrentTx', 'FormRcDonor'],
-  ['FormMrb'],
-  ['FormSurgery', 'ImedLabMap', 'ImedDrugMap', 'DrugTargetRange'],
+  ['FormCurrentTx', 'FormRcDonor', 'RcDonorHla'],
+  ['FormMrb', 'FormMrbPlan', 'FormMrbDsa', 'FormHlaMismatch'],
+  ['FormSurgery', 'FormSurgeryCr', 'LabItem', 'ImedLabMap'],
+  ['DrugItem', 'ImedDrugMap', 'DrugTargetRange'],
 ];
 
 interface Ent {
