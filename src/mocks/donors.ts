@@ -1,3 +1,4 @@
+import { mockRegistration } from './registration';
 import type { DonorDetailDto, RecipientStatus, CaseType, BloodGroup, Sex } from '@/types';
 import { recipientsDb } from './recipients';
 
@@ -61,6 +62,7 @@ export const donorsDb: DonorDetailDto[] = seeds.map(([id, hn, prefix, firstName,
     address: '99/12 ม.4 ต.ในเมือง อ.เมือง จ.พิษณุโลก 65000',
     physician: 'นพ.สมเกียรติ วงศ์ไทย',
     stageDates: { register: registeredAt },
+    registration: hn ? mockRegistration(Number(hn.slice(-3)) || 0, lastName, registeredAt, 'donor') : undefined,
     ...extra,
   };
 });

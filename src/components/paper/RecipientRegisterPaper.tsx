@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { DonorDetailDto, RecipientDetailDto } from '@/types';
+import type { DonorDetailDto, RecipientDetailDto, RegistrationInfo } from '@/types';
 import { Brand, Fld, Line, Opt, OptRow, Page, R, Title, MUTE } from './Sheet';
 import { thaiDate } from '@/lib/format';
 
@@ -9,7 +9,7 @@ import { thaiDate } from '@/lib/format';
  * - ผู้บริจาค: “Donor Registration Form” 1 หน้า + กรอบ Sticker
  * ช่องที่ระบบยังไม่ได้เก็บ (การศึกษา รายได้ ญาติ ฯลฯ) จะเป็นเส้นประว่างให้กรอกด้วยมือ
  */
-type Base = { prefix: string; firstName: string; lastName: string; hn: string; age: number; bloodGroup: string; rh: string; nationalId?: string; birthDate?: string; address?: string; phone?: string };
+type Base = { prefix: string; firstName: string; lastName: string; hn: string; age: number; bloodGroup: string; rh: string; nationalId?: string; birthDate?: string; address?: string; phone?: string; registration?: RegistrationInfo };
 
 const LW = 162;
 const COL = 130;
@@ -18,7 +18,12 @@ const EDU = ['ไม่มี', 'ประถมศึกษา', 'มัธย�
 const JOB = ['ไม่มี', 'รับราชการ', 'รัฐวิสาหกิจ', 'ธุรกิจส่วนตัว/ค้าขาย', 'พนักงานเอกชน', 'นักเรียน/นักศึกษา'];
 const COVER = ['เบิกราชการ', 'รัฐวิสาหกิจ', 'เบิกเอกชน', 'เบิกประกัน', 'หลักประกันสุขภาพ (30 บาทรักษาทุกโรค)', 'ประกันสังคม', 'จ่ายเอง'];
 
-const opts = (list: string[]) => list.map((x) => <Opt key={x} label={x} w={x.startsWith('หลักประกัน') ? COL * 2 : COL} />);
+const opts = (list: string[], on?: string) => list.map((x) => <Opt key={x} on={!!on && (on === x || (x.startsWith('หลักประกัน') && on.startsWith('หลักประกัน')))} label={x} w={x.startsWith('หลักประกัน') ? COL * 2 : COL} />);
+const num = (n?: number) => (n === undefined ? undefined : n.toLocaleString('th-TH'));
+const splitName = (full?: string) => {
+  const [first = '', ...rest] = (full ?? '').split(' ');
+  return [first, rest.join(' ')] as const;
+};
 const blank = (n: number, values: (string | undefined)[] = []) =>
   Array.from({ length: n }).map((_, i) => (
     <R key={i}>
@@ -31,19 +36,20 @@ const addrLines = (a?: string) => {
   const i = a.search(/\sจ\./);
   return i > 0 ? [a.slice(0, i), a.slice(i + 1)] : [a];
 };
-const phones = (p1?: string) => (
+const phones = (p1?: string, p2?: string) => (
   <>
     <R gap={0}>
       <span style={{ width: LW, flexShrink: 0 }}>หมายเลขโทรศัพท์</span>
       <Fld label="1." value={p1} grow />
     </R>
     <R gap={0} style={{ paddingLeft: LW }}>
-      <Fld label="2." grow />
+      <Fld label="2." value={p2} grow />
     </R>
   </>
 );
 
 function Head({ b, date, title, sub }: { b: Base; date: string; title: string; sub: string }) {
+  const g = b.registration;
   return (
     <>
       <Brand />
@@ -66,8 +72,8 @@ function Head({ b, date, title, sub }: { b: Base; date: string; title: string; s
         <Fld label="HN" value={b.hn} grow />
       </R>
       <R>
-        <Fld label="เชื้อชาติ" grow />
-        <Fld label="สัญชาติ" grow />
+        <Fld label="เชื้อชาติ" value={g?.ethnicity} grow />
+        <Fld label="สัญชาติ" value={g?.nationality} grow />
       </R>
       <R>
         <Fld label="วันเดือนปีเกิด" value={b.birthDate ? thaiDate(b.birthDate) : ''} grow />
@@ -77,44 +83,52 @@ function Head({ b, date, title, sub }: { b: Base; date: string; title: string; s
         <Fld label="เลขบัตรประชาชน" value={b.nationalId} grow />
       </R>
       <div style={{ height: 3 }} />
-      <OptRow label="สถานภาพ" labelW={LW}>{opts(MARITAL)}</OptRow>
-      <OptRow label="ระดับการศึกษาสูงสุด" labelW={LW}>{opts(EDU)}</OptRow>
+      <OptRow label="สถานภาพ" labelW={LW}>
+        {opts(MARITAL, g?.maritalStatus)}
+      </OptRow>
+      <OptRow label="ระดับการศึกษาสูงสุด" labelW={LW}>
+        {opts(EDU, g?.education)}
+      </OptRow>
       <OptRow label="อาชีพ" labelW={LW}>
-        {opts(JOB)}
+        {opts(JOB, g?.occupation)}
         <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 5 }}>
-          <Opt label="อื่นๆ" />
-          <Line w={150} />
+          <Opt on={g?.occupation === 'อื่นๆ'} label="อื่นๆ" />
+          <Line w={150} value={g?.occupationOther} />
         </span>
       </OptRow>
       <div style={{ height: 3 }} />
       <R>
-        <Fld label="รายได้ต่อเดือน" after="บาท" grow />
-        <Fld label="รายจ่ายต่อเดือน" after="บาท" grow />
+        <Fld label="รายได้ต่อเดือน" value={num(g?.income)} after="บาท" grow />
+        <Fld label="รายจ่ายต่อเดือน" value={num(g?.expense)} after="บาท" grow />
       </R>
       <R>
-        <Fld label="เงินออมสำรองสำหรับค่าใช้จ่ายส่วนเกิน" after="บาท" grow />
+        <Fld label="เงินออมสำรองสำหรับค่าใช้จ่ายส่วนเกิน" value={num(g?.savings)} after="บาท" grow />
       </R>
-      <OptRow label="สิทธิการรักษา" labelW={LW}>{opts(COVER)}</OptRow>
+      <OptRow label="สิทธิการรักษา" labelW={LW}>
+        {opts(COVER, g?.coverage)}
+      </OptRow>
       <div style={{ height: 3 }} />
       <div>ที่อยู่ที่สามารถติดต่อได้</div>
       {blank(3, addrLines(b.address))}
-      {phones(b.phone)}
+      {phones(b.phone, g?.phone2)}
     </>
   );
 }
 
-function Relatives({ children }: { children?: ReactNode }) {
+function Relatives({ g, children }: { g?: RegistrationInfo; children?: ReactNode }) {
+  // ชื่อญาติเก็บรวมคำนำหน้า เช่น “นางสุดา พงษ์พันธ์”
+  const [first, last] = splitName(g?.relative.name);
   return (
     <>
       <R>
-        <Fld label="พี่น้อง (ไม่รวมท้องเดียวกัน)" w={74} after="คน" />
-        <Fld label="บุตร" w={74} after="คน" />
+        <Fld label="พี่น้อง (ไม่รวมท้องเดียวกัน)" value={g?.siblings?.toString()} w={74} after="คน" />
+        <Fld label="บุตร" value={g?.children?.toString()} w={74} after="คน" />
       </R>
       {children}
       <R>
         <span>ญาติใกล้ชิดที่สามารถติดต่อได้</span>
-        <Fld label="ชื่อ" grow />
-        <Fld label="นามสกุล" grow />
+        <Fld label="ชื่อ" value={first} grow />
+        <Fld label="นามสกุล" value={last} grow />
       </R>
     </>
   );
@@ -127,10 +141,10 @@ export function RecipientRegisterPaper({ rec, date }: { rec: Base & Partial<Reci
       <Page gap={8}>
         <Head b={rec} date={date} title="Naresuan University Hospital Kidney Transplantation Registration Form" sub="แบบฟอร์มข้อมูลผู้ป่วยก่อนเข้ารับการปลูกถ่ายไต" />
         <div style={{ height: 3 }} />
-        <Relatives />
+        <Relatives g={rec.registration} />
         <div>ที่อยู่ญาติที่สามารถติดต่อได้</div>
-        {blank(3)}
-        {phones()}
+        {blank(3, rec.registration?.relative.sameAddress ? ['ที่อยู่เดียวกับผู้ป่วย'] : addrLines(rec.registration?.relative.address))}
+        {phones(rec.registration?.relative.phone1, rec.registration?.relative.phone2)}
       </Page>
       <Page gap={9}>
         <R style={{ justifyContent: 'space-between', fontSize: 12, color: MUTE }}>
@@ -171,10 +185,10 @@ export function RecipientRegisterPaper({ rec, date }: { rec: Base & Partial<Reci
         </R>
         <div style={{ height: 6 }} />
         <R>
-          <Fld label="ในกรณีที่ท่านได้รับการปลูกถ่ายไตมาก่อน เข้ารับการปลูกถ่ายไตวันที่" grow />
+          <Fld label="ในกรณีที่ท่านได้รับการปลูกถ่ายไตมาก่อน เข้ารับการปลูกถ่ายไตวันที่" value={rec.registration?.prevTransplant?.date ? thaiDate(rec.registration.prevTransplant.date) : ''} grow />
         </R>
         <R>
-          <Fld label="โรงพยาบาล" grow />
+          <Fld label="โรงพยาบาล" value={rec.registration?.prevTransplant?.hospital} grow />
         </R>
       </Page>
     </>
@@ -192,8 +206,8 @@ export function DonorRegisterPaper({ d, date }: { d: Base & Partial<DonorDetailD
       <R>
         <Fld label="ความสัมพันธ์กับผู้รับไต" value={d.relation} grow />
       </R>
-      <Relatives />
-      {phones()}
+      <Relatives g={d.registration} />
+      {phones(d.registration?.relative.phone1, d.registration?.relative.phone2)}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 36, paddingTop: 18 }}>
         {['Sticker Recipient', 'Sticker Donor'].map((s) => (
           <div key={s} style={{ width: 224, height: 92, border: '1px solid #374151', borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTE }}>

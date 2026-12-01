@@ -55,6 +55,30 @@ export interface RecipientSummaryDto {
   note?: string;
 }
 
+/** ข้อมูลจากแบบฟอร์มลงทะเบียนที่ iMed ไม่มี (ผู้รับและผู้บริจาคใช้ชุดเดียวกัน · DB v5 อยู่ใน kt.Person) */
+export interface RegistrationInfo {
+  filledDate: string;
+  ethnicity: string;
+  nationality: string;
+  maritalStatus: string;
+  education: string;
+  occupation: string;
+  occupationOther?: string;
+  income?: number;
+  expense?: number;
+  savings?: number;
+  /** สิทธิการรักษา (ระบบจริงแสดงจาก rights ของ GetPatientInfoHD) */
+  coverage: string;
+  phone2?: string;
+  siblings?: number;
+  children?: number;
+  relative: { name: string; phone1: string; phone2?: string; sameAddress?: boolean; address?: string };
+  /** ผู้รับ: ประวัติปลูกถ่ายไต (null = ไม่เคย) */
+  prevTransplant?: { date?: string; hospital?: string } | null;
+  /** ผู้บริจาค: ใช้ที่อยู่เดียวกับผู้รับไต */
+  sameAddressAsRecipient?: boolean;
+}
+
 export interface RecipientDetailDto extends RecipientSummaryDto {
   phone: string;
   lineId?: string;
@@ -69,6 +93,7 @@ export interface RecipientDetailDto extends RecipientSummaryDto {
   physician: string;
   intendedDonors: IntendedDonor[];
   stageDates: Partial<Record<StageKey, string>>;
+  registration?: RegistrationInfo;
 }
 
 export interface RecipientDashboardDto {
@@ -192,6 +217,7 @@ export interface DonorDetailDto extends DonorSummaryDto {
   address: string;
   physician: string;
   stageDates: Partial<Record<StageKey, string>>;
+  registration?: RegistrationInfo;
 }
 
 export interface DonorDashboardDto {
@@ -343,6 +369,9 @@ export interface PairChecklistDto {
   donorItems: ChecklistItemDto[];
   syncedAt: string;
 }
+
+/** checklist ของคน 1 คน (ใน flow ก่อนผ่าตัด) · ผู้รับที่ยังไม่มีผู้บริจาค → donor ว่าง */
+export type PersonChecklistDto = Omit<PairChecklistDto, 'donor'> & { donor?: PairChecklistDto['donor'] };
 
 export interface MatchingDashboardDto {
   waitingRedCross: number;

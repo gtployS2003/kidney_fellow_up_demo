@@ -1,3 +1,4 @@
+import { registrationFromForm } from '@/mocks/registration';
 import type { DonorCreateDto, DonorDashboardDto, DonorDetailDto, DonorQuery, DonorSummaryDto } from '@/types';
 import { donorsDb } from '@/mocks/donors';
 import { recipientsDb } from '@/mocks/recipients';
@@ -67,6 +68,7 @@ export const donorApi = {
       address: dto.sameAddressAsRecipient && r ? r.address : dto.address,
       physician: 'นพ.สมเกียรติ วงศ์ไทย',
       stageDates: { register: today },
+      registration: registrationFromForm(dto),
     };
     donorsDb.unshift(donor);
     if (r) {

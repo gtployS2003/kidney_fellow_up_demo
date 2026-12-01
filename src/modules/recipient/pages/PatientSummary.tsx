@@ -40,6 +40,7 @@ import { recipientApi } from '@/services/api/recipientApi';
 import { STATUS_META, stageIndex, stageOf } from '@/lib/status';
 import { cn, durationSince, fullName, initials, thaiDate } from '@/lib/format';
 import { ProcessStepper } from '@/components/stage/ProcessStepper';
+import { recipientRegisterCards } from '@/components/stage/registerCards';
 import { StagePanel } from '@/components/stage/StagePanel';
 
 const TABS = ['ภาพรวม', 'ผลตรวจ Lab', 'ระดับยากดภูมิ', 'นัดหมาย', 'Timeline', 'รายงานฟอร์ม', 'ข้อมูลจาก LINE'] as const;
@@ -179,7 +180,7 @@ export default function PatientSummary() {
       <>
         {stage ? (
           <motion.div key={`stage-${stage}-${openSub?.n ?? 0}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
-            <StagePanel stage={stage} currentIndex={currentIndex} person={rec} kind="recipient" registerRows={registerRows(rec)} registerDate={rec.registeredAt} initialSub={openSub ? `${openSub.key}` : undefined} initialMode={openSub?.mode} />
+            <StagePanel stage={stage} currentIndex={currentIndex} person={rec} kind="recipient" registerCards={recipientRegisterCards(rec)} registerDate={rec.registeredAt} initialSub={openSub ? `${openSub.key}` : undefined} initialMode={openSub?.mode} />
           </motion.div>
         ) : (
           <motion.div key="overview" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }} className="flex flex-col gap-5">
@@ -341,24 +342,3 @@ function KvGrid({ items }: { items: [string, string][] }) {
   );
 }
 
-function registerRows(rec: RecipientDetailDto): [string, string][][] {
-  return [
-    [
-      ['ชื่อ-นามสกุล', fullName(rec)],
-      ['HN', rec.hn],
-      ['เลขบัตรประชาชน', rec.nationalId],
-      ['วันเกิด / อายุ', `${thaiDate(rec.birthDate)} · ${rec.age} ปี`],
-      ['กรุ๊ปเลือด', `${rec.bloodGroup}${rec.rh}`],
-    ],
-    [
-      ['ที่อยู่', rec.address],
-      ['โทรศัพท์', rec.phone],
-      ['LINE ID', rec.lineId ?? '—'],
-    ],
-    [
-      ['ผู้ประสงค์บริจาค', rec.intendedDonors.length ? rec.intendedDonors.map((d) => `${d.firstName} ${d.lastName} (${d.relation})${d.donorId ? ' ✓' : ''}`).join(', ') : 'ไม่มี → รอไตจากสภากาชาด'],
-      ['การบำบัดปัจจุบัน', { HD: 'ฟอกเลือด (HD)', PD: 'ล้างไตทางช่องท้อง (PD)', none: 'ยังไม่ได้ฟอกเลือด/ล้างไต' }[rec.rrt]],
-      ['เริ่มบำบัด', thaiDate(rec.rrtStart)],
-    ],
-  ];
-}

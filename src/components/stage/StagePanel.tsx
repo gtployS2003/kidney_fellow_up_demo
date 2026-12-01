@@ -1,7 +1,7 @@
 import { BusyDialog, useBusyRun } from '@/components/brand/BuddyStates';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Building2, Check, ChevronsLeft, ClipboardCheck, Download, Eye, Hammer, Lock, Pencil, Scissors, UserCheck, type LucideIcon } from 'lucide-react';
+import { Building2, Check, ChevronsLeft, ClipboardCheck, Download, Eye, Hammer, ListChecks, Lock, Pencil, Scissors, UserCheck, type LucideIcon } from 'lucide-react';
 import type { PersonKind, PersonRef, StageKey } from '@/types';
 import { STAGES } from '@/lib/status';
 import { cn, thaiDate } from '@/lib/format';
@@ -18,6 +18,7 @@ import { PlanForm } from '@/modules/evaluation/forms/PlanForm';
 import { MrbForm } from '@/modules/evaluation/forms/MrbForm';
 import { PreMrbForm } from '@/modules/evaluation/forms/PreMrbForm';
 import { mrbApi } from '@/services/api/mrbApi';
+import { matchingApi } from '@/services/api/matchingApi';
 import { DonorCounselingForm } from '@/modules/evaluation/forms/DonorCounselingForm';
 import { DonorHistoryForm } from '@/modules/evaluation/forms/DonorHistoryForm';
 import type { FormProps } from '@/modules/evaluation/forms/types';
@@ -29,6 +30,8 @@ import { PrintArea } from '@/components/forms/PrintArea';
 import { exportWord, printForm } from '@/components/forms/exporters';
 import { A4Page, LogoBox, Row, tableStyle, td } from '@/components/paper/Paper';
 import { DonorRegisterPaper, RecipientRegisterPaper } from '@/components/paper/RecipientRegisterPaper';
+import type { RegisterLayout } from './registerCards';
+import { PreKtChecklistPanel } from './PreKtChecklistPanel';
 type RecipientPaperInput = Parameters<typeof RecipientRegisterPaper>[0]['rec'];
 type DonorPaperInput = Parameters<typeof DonorRegisterPaper>[0]['d'];
 import { FileText, Printer } from 'lucide-react';
@@ -111,7 +114,7 @@ export function StagePanel({
   currentIndex,
   person,
   kind,
-  registerRows,
+  registerCards,
   registerDate,
   initialSub,
   initialMode,
@@ -121,7 +124,7 @@ export function StagePanel({
   person: PersonRef;
   kind: PersonKind;
   /** ข้อมูลแสดงในขั้นตอน “ลงทะเบียน” (แบ่งเป็นกลุ่ม) */
-  registerRows: [string, string][][];
+  registerCards: RegisterLayout;
   registerDate: string;
   /** เปิดขั้นตอนย่อยนี้ก่อน (เช่น จากแท็บรายงานฟอร์ม) */
   initialSub?: string;
@@ -131,15 +134,9 @@ export function StagePanel({
   const label = STAGES[idx].label;
 
   if (idx > currentIndex) {
-    return (
-      <EmptyState
-        icon={Lock}
-        title={`ยังไม่ถึงขั้นตอน “${label}”`}
-        description="ขั้นตอนนี้จะเปิดอัตโนมัติเมื่อขั้นตอนก่อนหน้าเสร็จ"
-      />
-    );
+    return <EmptyState icon={Lock} title={`ยังไม่ถึงขั้นตอน “${label}”`} description="ขั้นตอนนี้จะเปิดอัตโนมัติเมื่อขั้นตอนก่อนหน้าเสร็จ" />;
   }
-  if (stage === 'register') return <RegisterPanel key={initialSub === 'register' ? `reg-${initialMode}` : 'reg'} rows={registerRows} date={registerDate} kind={kind} person={person} openPreview={initialSub === 'register' && initialMode === 'preview'} />;
+  if (stage === 'register') return <RegisterPanel key={initialSub === 'register' ? `reg-${initialMode}` : 'reg'} cards={registerCards} date={registerDate} kind={kind} person={person} openPreview={initialSub === 'register' && initialMode === 'preview'} />;
   if (stage === 'preop') return <PreopPanel key={initialSub ?? 'default'} rec={person} kind={kind} initialSub={initialSub} initialMode={initialMode} />;
   // ขั้นตอนหลังผ่าตัด — แบบฟอร์มจริงยังรอกำหนด (ใช้ตามดีไซน์ใน Figma)
   if (stage === 'surgery') return <SurgeryPanel person={person} kind={kind} filled />;
@@ -154,6 +151,8 @@ function PreopPanel({ rec, kind, initialSub, initialMode }: { rec: PersonRef; ki
   const firstTodo = evalChildren.find((c) => c.state !== 'done')?.key ?? mrbChildren.find((c) => c.state !== 'done')?.key ?? 'mrb';
   const [sel, setSel] = useState<string>(initialSub ?? firstTodo);
   const [collapsed, setCollapsed] = useState(false);
+  const [, setCkVer] = useState(0);
+  const ck = matchingApi.checklistMark(kind, rec.id); // ผลที่บันทึกแล้ว (ไม่เรียก iMed)
   const pendingCount = evalChildren.filter((c) => c.state !== 'done').length;
   const onSaved = (k: FormKey, completed: boolean) => {
     if (completed) setSaved((s) => (s.includes(k) ? s : [...s, k]));
@@ -184,12 +183,28 @@ function PreopPanel({ rec, kind, initialSub, initialMode }: { rec: PersonRef; ki
         <div className="my-1 border-t border-dashed border-slate-200" />
         <NavItem icon={Building2} tint="#fef9c3" fg="#a16207" num="2" title="MRB" sub={`${mrbChildren.length} ขั้นตอน · Medical Review Board`} collapsed={collapsed} mark={<Mark state={mrbState} />} />
         {!collapsed && <SubList items={mrbChildren} sel={sel} onSel={setSel} locked={!evalDone} />}
+        <div className="my-1 border-t border-dashed border-slate-200" />
+        {/* Pre-KT checklist: ผลจาก iMed + แพทย์ตัดสิน · ดูประกอบ ไม่บังคับลำดับ · เปิดได้ทุกเมื่อในขั้นตอนก่อนผ่าตัด */}
+        <button type="button" onClick={() => setSel('checklist')} className={cn('relative block w-full rounded-xl text-left', sel !== 'checklist' && 'hover:bg-slate-50')}>
+          {sel === 'checklist' && <motion.span layoutId="sub-sel" className="absolute inset-0 rounded-xl bg-indigo-50" />}
+          <span className="relative block">
+            <NavItem icon={ListChecks} tint="#dbeafe" fg="#2563eb" num="" title="Pre-KT Checklist" sub="ผลจาก iMed + แพทย์ตัดสิน" collapsed={collapsed} mark={ck?.fail ? <Badge label={`ไม่ผ่าน ${ck.fail}`} tone={TONES.red} dot /> : ck?.allPass ? <Mark state="done" /> : null} />
+          </span>
+        </button>
       </motion.nav>
 
       <div className="min-w-0 flex-1">
         <>
           <motion.div key={sel} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2 }}>
-            {sel === 'mrb' ? <MrbForm {...formProps} /> : sel === 'preMrb' ? <PreMrbForm {...formProps} /> : Current ? <Current {...formProps} /> : null}
+            {sel === 'checklist' ? (
+              <PreKtChecklistPanel kind={kind} id={rec.id} initialMode={initialSub === 'checklist' ? initialMode : undefined} onSaved={() => setCkVer((v) => v + 1)} />
+            ) : sel === 'mrb' ? (
+              <MrbForm {...formProps} />
+            ) : sel === 'preMrb' ? (
+              <PreMrbForm {...formProps} />
+            ) : Current ? (
+              <Current {...formProps} />
+            ) : null}
           </motion.div>
         </>
       </div>
@@ -236,7 +251,7 @@ function NavItem({ icon: Icon, tint, fg, num, title, sub, mark, collapsed }: { i
         <>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-slate-400">{num}</span>
+              {num && <span className="text-xs font-semibold text-slate-400">{num}</span>}
               <span className="truncate text-sm font-bold">{title}</span>
             </span>
             <span className="block truncate text-xs text-slate-400">{sub}</span>
@@ -285,12 +300,11 @@ export function FormArea({ title, desc, icon: Icon }: { title: string; desc: str
 }
 
 /** ขั้นตอนลงทะเบียน: แสดงข้อมูล + Preview A4 + Export (PDF / Word / พิมพ์) */
-function RegisterPanel({ rows, date, kind, person, openPreview }: { rows: [string, string][][]; date: string; kind: PersonKind; person: PersonRef; openPreview?: boolean }) {
+function RegisterPanel({ cards, date, kind, person, openPreview }: { cards: RegisterLayout; date: string; kind: PersonKind; person: PersonRef; openPreview?: boolean }) {
   const [preview, setPreview] = useState(!!openPreview);
   const [menu, setMenu] = useState(false);
   const title = kind === 'donor' ? 'แบบฟอร์มลงทะเบียนผู้บริจาค' : 'แบบฟอร์มข้อมูลผู้ป่วยก่อนเข้ารับการปลูกถ่ายไต';
   const fileName = `KT-${kind === 'donor' ? 'D' : 'R'}-registration-${person.hn}`;
-  const GROUPS = ['ข้อมูลส่วนตัว', 'ข้อมูลการติดต่อ', kind === 'donor' ? 'ผู้รับไต' : 'ข้อมูลการรักษา / ผู้ประสงค์บริจาค'];
   // ผู้รับ: แบบฟอร์มข้อมูลผู้ป่วยก่อนเข้ารับการปลูกถ่ายไต (หัวข้อ 1–6 ตามหน้าลงทะเบียน) · ผู้บริจาค: Donor Registration Form + Sticker
   // ผู้รับ: แบบฟอร์มข้อมูลผู้ป่วยก่อนเข้ารับการปลูกถ่ายไต (2 หน้า) · ผู้บริจาค: Donor Registration Form + Sticker
   const paper = kind === 'recipient' ? <RecipientRegisterPaper rec={person as RecipientPaperInput} date={date} /> : <DonorRegisterPaper d={person as DonorPaperInput} date={date} />;
@@ -307,7 +321,9 @@ function RegisterPanel({ rows, date, kind, person, openPreview }: { rows: [strin
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[17px] font-bold text-indigo-800">{title}</p>
-          <p className="text-[12.5px] text-slate-600">ขั้นตอนนี้ไม่มีขั้นตอนย่อย · ลงทะเบียนเมื่อ {thaiDate(date)}</p>
+          <p className="text-[12.5px] text-slate-600">
+            ขั้นตอนนี้ไม่มีขั้นตอนย่อย · ข้อมูลจากแบบฟอร์มลงทะเบียน{kind === 'donor' ? 'ผู้บริจาค' : 'ผู้รับบริจาคไต'} · ลงทะเบียนเมื่อ {thaiDate(date)}
+          </p>
         </div>
         <Button variant="secondary" icon={Eye} size="sm" onClick={() => setPreview(true)}>
           Preview
@@ -339,16 +355,26 @@ function RegisterPanel({ rows, date, kind, person, openPreview }: { rows: [strin
           </AnimatePresence>
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        {rows.map((group, gi) => (
-          <motion.div key={gi} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: gi * 0.06 } }} className="rounded-2xl border border-slate-200 bg-white p-5">
-            {group.map(([k, v], i) => (
-              <div key={k} className={cn('flex gap-3 py-2 text-[13px]', i > 0 && 'border-t border-slate-100')}>
-                <span className="w-[110px] shrink-0 text-slate-400">{k}</span>
-                <span className="font-medium text-slate-900">{v}</span>
-              </div>
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        {cards.map((col, ci) => (
+          <div key={ci} className="flex flex-col gap-4">
+            {col.map((c, i) => (
+              <motion.div key={c.title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: (ci + i) * 0.05 } }} className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="mb-1 flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: c.tone.bg, color: c.tone.fg }}>
+                    <c.icon className="h-4 w-4" />
+                  </span>
+                  <p className="text-[15px] font-bold text-slate-900">{c.title}</p>
+                </div>
+                {c.rows.map(([k, v, tone], ri) => (
+                  <div key={k} className={cn('flex gap-3 py-2.5 text-[13px]', ri > 0 && 'border-t border-slate-100')}>
+                    <span className="w-[110px] shrink-0 text-slate-400">{k}</span>
+                    <span className={cn('min-w-0 font-medium', tone === 'blue' ? 'text-primary' : tone === 'violet' ? 'text-brand-indigo' : tone === 'green' ? 'text-green-700' : tone === 'muted' ? 'text-slate-400' : 'text-slate-900')}>{v}</span>
+                  </div>
+                ))}
+              </motion.div>
             ))}
-          </motion.div>
+          </div>
         ))}
       </div>
       <Modal open={preview} onClose={() => setPreview(false)} width={860}>

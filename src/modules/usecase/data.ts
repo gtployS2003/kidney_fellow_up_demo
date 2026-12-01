@@ -64,8 +64,8 @@ export const PACKAGES: Pkg[] = [
   {
     id: 'match', name: 'จับคู่ผู้บริจาค', col: 1, ucs: [
       { id: 'M1', name: 'ค้นหาด้วย HLA', desc: 'กรอก HLA ที่สภากาชาดแจ้ง (ไม่บันทึก) · เรียงตาม mismatch · ABO ไม่เข้ากันซ่อนอัตโนมัติ', actors: S, ext: ['imed', 'redcross'], link: '/clinical/matching/hla' },
-      { id: 'M2', name: 'เริ่มจับคู่ / บันทึกผลสภากาชาด', desc: 'ยืนยัน checklist → “กำลังจับคู่” · บันทึกผล ได้รับ / ไม่ได้รับ / ปฏิเสธ', actors: S, ext: ['redcross'], link: '/clinical/matching/in-progress' },
-      { id: 'M3', name: 'ตรวจ Pre-KT checklist คู่มีชีวิต', desc: 'ผลจาก iMed · แพทย์ตัดสินผ่าน/ไม่ผ่านรายข้อ', actors: S, ext: ['imed'] },
+      { id: 'M2', name: 'เริ่มจับคู่ / บันทึกผลสภากาชาด', desc: 'เริ่มจับคู่กับสภากาชาด → “กำลังจับคู่” · บันทึกผล ได้รับ / ไม่ได้รับ / ปฏิเสธ', actors: S, ext: ['redcross'], link: '/clinical/matching/in-progress' },
+      { id: 'M3', name: 'ตรวจ Pre-KT checklist', desc: 'อยู่ในขั้นตอนก่อนผ่าตัดของผู้รับ/ผู้บริจาค · ผลจาก iMed · แพทย์ตัดสินผ่าน/ไม่ผ่านรายข้อ (ดูประกอบ)', actors: S, ext: ['imed'] },
       { id: 'M4', name: 'ส่งรายชื่อให้สภากาชาด', desc: 'เลือกผู้ป่วย · Export ไฟล์ · บันทึกรอบที่ส่ง', actors: S, ext: ['redcross'], link: '/clinical/matching/send' },
       { id: 'M5', name: 'ดูประวัติการจับคู่', desc: 'ผลทุกครั้ง พร้อมเหตุผล', actors: S, link: '/clinical/matching/history' },
     ],

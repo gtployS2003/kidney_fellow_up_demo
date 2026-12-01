@@ -21,7 +21,7 @@ const LAYOUT: string[][] = [
   ['AppUser', 'StepMaster', 'Lookup'],
   ['PersonStep', 'LineAccount', 'FluidLog', 'BpLog', 'MedIntakeLog', 'NotifySetting'],
   ['Person', 'Article', 'ArticleTodo'],
-  ['Form', 'EvalItem'],
+  ['Form', 'EvalItem', 'ChecklistDecision'],
   ['FormItem', 'FormMed', 'FormCurrentTx', 'FormHistory', 'FormPhysical', 'FormPlan', 'FormPreMrb', 'FormMrb', 'FormSurgery', 'FormRcDonor'],
   ['ImedLabMap', 'ImedDrugMap', 'DrugTargetRange'],
 ];
@@ -31,7 +31,7 @@ const LAYOUT_ALL: string[][] = [
   ['AppUser', 'StepMaster', 'Lookup'],
   ['PersonStep', 'LineAccount', 'FluidLog', 'BpLog', 'MedIntakeLog', 'NotifySetting'],
   ['Person'],
-  ['Form', 'EvalItem', 'Article', 'ArticleTodo'],
+  ['Form', 'EvalItem', 'ChecklistDecision', 'Article', 'ArticleTodo'],
   ['FormItem', 'FormMed', 'FormHistory', 'FormPlan', 'FormPreMrb', 'FormPhysical'],
   ['FormCurrentTx', 'FormRcDonor'],
   ['FormMrb'],

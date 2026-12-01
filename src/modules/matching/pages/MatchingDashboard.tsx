@@ -17,7 +17,6 @@ export default function MatchingDashboard() {
   useCrumbs(['จับคู่ผู้บริจาค', 'Dashboard']);
   const dash = useAsync(() => matchingApi.dashboard(), []);
   const prog = useAsync(() => matchingApi.inProgress(), []);
-  const pairs = useAsync(() => matchingApi.pairs(), []);
   const hist = useAsync(() => matchingApi.history(), []);
   const s = dash.data;
 
@@ -25,7 +24,7 @@ export default function MatchingDashboard() {
     <>
       <PageHeader
         title="ภาพรวมการจับคู่ผู้บริจาค"
-        subtitle="สภากาชาด + คู่ผู้บริจาคมีชีวิต"
+        subtitle="จับคู่ไตจากสภากาชาด · คู่ผู้บริจาคมีชีวิตตรวจ Pre-KT checklist ในขั้นตอนก่อนผ่าตัดของผู้ป่วย"
         actions={
           <>
             <Button variant="secondary" icon={Send} to="/clinical/matching/send">
@@ -38,13 +37,12 @@ export default function MatchingDashboard() {
         }
       />
 
-      <motion.div variants={stagger(0.06)} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <motion.div variants={stagger(0.06)} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {!s
-          ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[170px] rounded-2xl" />)
+          ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[170px] rounded-2xl" />)
           : [
               <StatCard key="a" icon={Building2} fg="#6d28d9" bg="#ede9fe" value={s.waitingRedCross} label="รอไตจากสภากาชาด" sub="ผ่าน MRB แล้ว พร้อมรับไต" />,
               <StatCard key="b" icon={Clock} fg="#c2410c" bg="#ffedd5" value={s.inProgress} label="กำลังจับคู่ (สภากาชาด)" sub="รอผลจากสภากาชาด" />,
-              <StatCard key="c" icon={Link2} fg="#0f766e" bg="#ccfbf1" value={s.livingPairs} label="คู่ผู้บริจาคมีชีวิต" sub="กำลังตรวจ Pre-KT checklist" />,
               <StatCard key="d" icon={Check} fg="#15803d" bg="#dcfce7" value={s.receivedThisMonth} label="ได้รับไต (30 วัน)" sub="จากสภากาชาด" />,
               <StatCard key="e" icon={X} fg="#b91c1c" bg="#fee2e2" value={s.rejectedThisMonth} label="ไม่ได้รับ / ปฏิเสธ (30 วัน)" sub="ดูเหตุผลในประวัติ" />,
             ]}
@@ -53,13 +51,7 @@ export default function MatchingDashboard() {
       <div className="flex items-start gap-5">
         <motion.div variants={stagger(0.08)} initial="hidden" animate="show" className="flex min-w-0 flex-1 flex-col gap-5">
           <Card className="flex flex-col gap-4 p-5">
-            <CardHeader
-              title="กำลังจับคู่กับสภากาชาด"
-              subtitle="สภากาชาดไม่ได้ใช้ระบบ — รอแจ้งผลกลับ แล้วพยาบาลบันทึกผล"
-              icon={Clock}
-              iconTone={{ fg: '#c2410c', bg: '#ffedd5' }}
-              right={<LinkMore to="/clinical/matching/in-progress?tab=redcross">ไปหน้ากำลังจับคู่</LinkMore>}
-            />
+            <CardHeader title="กำลังจับคู่กับสภากาชาด" subtitle="สภากาชาดไม่ได้ใช้ระบบ — รอแจ้งผลกลับ แล้วพยาบาลบันทึกผล" icon={Clock} iconTone={{ fg: '#c2410c', bg: '#ffedd5' }} right={<LinkMore to="/clinical/matching/in-progress?tab=redcross">ไปหน้ากำลังจับคู่</LinkMore>} />
             {prog.loading ? (
               <Skeleton className="h-24" />
             ) : prog.data!.length === 0 ? (
@@ -101,34 +93,6 @@ export default function MatchingDashboard() {
                 </table>
               </div>
             )}
-          </Card>
-
-          <Card className="flex flex-col gap-3 p-5">
-            <CardHeader
-              title="คู่ผู้บริจาคมีชีวิต — Pre-KT checklist"
-              subtitle="ข้อมูลดึงจาก iMed · แพทย์ตัดสินผ่าน/ไม่ผ่านทีละข้อ"
-              icon={ClipboardCheck}
-              iconTone={{ fg: '#0f766e', bg: '#ccfbf1' }}
-              right={<LinkMore to="/clinical/matching/in-progress">ดูทั้งหมด {pairs.data?.length ?? 0} คู่</LinkMore>}
-            />
-            {(pairs.data ?? []).slice(0, 4).map((p) => {
-              const rs = checklistSummary(p.recipientItems);
-              const ds = checklistSummary(p.donorItems);
-              const fails = rs.fail + ds.fail;
-              return (
-                <Link key={p.pairId} to={`/clinical/matching/in-progress?pair=${p.pairId}`} className="flex items-center gap-4 rounded-[10px] bg-slate-50 px-3 py-2.5 hover:bg-slate-100">
-                  <div className="w-[280px]">
-                    <p className="text-[13.5px] font-semibold">{p.recipient.name}</p>
-                    <p className="flex items-center gap-1.5 text-xs text-teal-700">
-                      <Link2 className="h-3 w-3" /> {p.donor.name} · {p.donor.relation}
-                    </p>
-                  </div>
-                  <Progress label="ผู้รับ" done={rs.pass} total={rs.total} />
-                  <Progress label="ผู้บริจาค" done={ds.pass} total={ds.total} />
-                  {fails ? <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">ไม่ผ่าน {fails}</span> : <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-500">ไม่มีข้อไม่ผ่าน</span>}
-                </Link>
-              );
-            })}
           </Card>
         </motion.div>
 
@@ -188,7 +152,10 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
   return (
     <div className="flex flex-1 flex-col gap-1">
       <span className="text-[11.5px] text-slate-400">
-        {label} <b className="text-slate-700">ผ่าน {done}/{total}</b>
+        {label}{' '}
+        <b className="text-slate-700">
+          ผ่าน {done}/{total}
+        </b>
       </span>
       <span className="h-1.5 overflow-hidden rounded bg-slate-200">
         <motion.span className="block h-full rounded bg-green-600" initial={{ width: 0 }} animate={{ width: `${total ? (done / total) * 100 : 0}%` }} transition={{ duration: 0.6 }} />

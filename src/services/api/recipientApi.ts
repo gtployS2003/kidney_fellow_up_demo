@@ -1,3 +1,4 @@
+import { registrationFromForm } from '@/mocks/registration';
 import type {
   RecipientCreateDto,
   RecipientDashboardDto,
@@ -77,6 +78,7 @@ export const recipientApi = {
       physician: 'นพ.สมเกียรติ วงศ์ไทย',
       intendedDonors: hasDonor ? dto.intendedDonors.filter((d) => d.firstName) : [],
       stageDates: { register: today },
+      registration: registrationFromForm(dto),
     };
     recipientsDb.unshift(rec);
     return mockDelay(rec, 600);

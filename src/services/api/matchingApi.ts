@@ -8,6 +8,8 @@ import type {
   MatchingDashboardDto,
   MatchingInProgressDto,
   PairChecklistDto,
+  PersonChecklistDto,
+  PersonKind,
   SendCandidateDto,
   SendRoundDto,
 } from '@/types';
@@ -217,9 +219,41 @@ export const matchingApi = {
     return imedDelay(livingPairs()); // Pre-KT checklist: ผลตรวจ/วันที่จาก iMed
   },
 
-  async savePair(pair: PairChecklistDto): Promise<void> {
-    if (!USE_MOCK) return http(`/matching/pairs/${pair.pairId}`, { method: 'PUT', body: JSON.stringify(pair) });
-    pairStore.set(pair.pairId, structuredClone(pair));
+  /** Pre-KT checklist ของคน 1 คน (flow ก่อนผ่าตัด) · มีผู้บริจาคมีชีวิต → ทั้งคู่ (ชุดเดียวกันเมื่อเปิดจากหน้าผู้บริจาค) · ไม่มี → เฉพาะผู้รับ · ผลจาก iMed + แพทย์ตัดสิน */
+  async checklistFor(kind: PersonKind, id: string): Promise<PersonChecklistDto | null> {
+    if (!USE_MOCK) return http(`/checklist/${kind}/${id}`);
+    const d = kind === 'donor' ? donorsDb.find((x) => x.id === id) : donorsDb.find((x) => x.recipient.id === id && x.caseType === 'living');
+    const r = recipientsDb.find((x) => x.id === (kind === 'donor' ? d?.recipient.id : id));
+    if (!r) return imedDelay(null);
+    const seed = Number(r.hn.slice(-2)) || 0;
+    const stored = pairStore.get(d ? `${r.id}__${d.id}` : r.id);
+    if (stored) return imedDelay(structuredClone(stored) as PersonChecklistDto);
+    const ready = r.status === 'evaluation' ? 10 + (seed % 9) : 22;
+    return imedDelay({
+      pairId: d ? `${r.id}__${d.id}` : r.id,
+      recipient: { id: r.id, name: name(r), hn: r.hn, sex: r.sex, age: r.age, bloodGroup: r.bloodGroup, rh: r.rh },
+      donor: d ? { id: d.id, name: name(d), hn: d.hn, sex: d.sex, age: d.age, bloodGroup: d.bloodGroup, rh: d.rh, relation: d.relation } : undefined,
+      recipientItems: buildChecklist(RECIPIENT_CHECKLIST, r.sex, ready, seed),
+      donorItems: d ? buildChecklist(DONOR_CHECKLIST, d.sex, ready - 2, seed + 3) : [],
+      syncedAt: new Date().toISOString(),
+    });
+  },
+
+  /** สรุปผลที่บันทึกแล้ว (ใช้แสดงป้ายในเมนูขั้นตอนย่อย โดยไม่ต้องเรียก iMed) · null = ยังไม่เคยบันทึก */
+  checklistMark(kind: PersonKind, id: string): { fail: number; allPass: boolean } | null {
+    const d = kind === 'donor' ? donorsDb.find((x) => x.id === id) : donorsDb.find((x) => x.recipient.id === id && x.caseType === 'living');
+    const rid = kind === 'donor' ? d?.recipient.id : id;
+    const p = rid ? pairStore.get(d ? `${rid}__${d.id}` : rid) : undefined;
+    if (!p) return null;
+    const rs = checklistSummary(p.recipientItems);
+    const ds = checklistSummary(p.donorItems);
+    return { fail: rs.fail + ds.fail, allPass: rs.pass === rs.total && ds.pass === ds.total };
+  },
+
+  /** บันทึกผลการตัดสินของแพทย์ (kt.ChecklistDecision) · ผลตรวจไม่บันทึก ดึงจาก iMed ทุกครั้ง */
+  async savePair(pair: PersonChecklistDto): Promise<void> {
+    if (!USE_MOCK) return http(`/checklist/${pair.pairId}`, { method: 'PUT', body: JSON.stringify(pair) });
+    pairStore.set(pair.pairId, structuredClone(pair) as PairChecklistDto);
     return mockDelay(undefined, 400);
   },
 };

@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { stagger } from '@/components/ui/motion';
 import { ProcessStepper } from '@/components/stage/ProcessStepper';
+import { donorRegisterCards } from '@/components/stage/registerCards';
 import { StagePanel } from '@/components/stage/StagePanel';
 import { useAsync } from '@/hooks/useAsync';
 import { donorApi } from '@/services/api/donorApi';
@@ -167,7 +168,7 @@ export default function DonorSummary() {
       <>
         {stage ? (
           <motion.div key={`${stage}-${openSub?.n ?? 0}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
-            <StagePanel stage={stage} currentIndex={currentIndex} person={d} kind="donor" registerRows={registerRows(d)} registerDate={d.registeredAt} initialSub={openSub?.key} initialMode={openSub?.mode} />
+            <StagePanel stage={stage} currentIndex={currentIndex} person={d} kind="donor" registerCards={donorRegisterCards(d)} registerDate={d.registeredAt} initialSub={openSub?.key} initialMode={openSub?.mode} />
           </motion.div>
         ) : (
           <motion.div key="overview" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex flex-col gap-5">
@@ -184,16 +185,21 @@ export default function DonorSummary() {
             ) : tab === 'รายงานฟอร์ม' ? (
               <FormsReport person={d} kind="donor" onOpen={openForm} />
             ) : (
-              <div className="grid gap-5 lg:grid-cols-3">
-                {registerRows(d).map((g, i) => (
-                  <Card key={i} className="flex flex-col gap-1 p-5">
-                    {g.map(([k, v], j) => (
-                      <div key={k} className={`flex gap-3 py-2 text-[13px] ${j ? 'border-t border-slate-100' : ''}`}>
-                        <span className="w-[110px] shrink-0 text-slate-400">{k}</span>
-                        <span className="font-medium">{v}</span>
-                      </div>
+              <div className="grid items-start gap-5 lg:grid-cols-3">
+                {donorRegisterCards(d).map((col, i) => (
+                  <div key={i} className="flex flex-col gap-5">
+                    {col.map((c) => (
+                      <Card key={c.title} className="flex flex-col gap-1 p-5">
+                        <p className="mb-1 text-[15px] font-bold">{c.title}</p>
+                        {c.rows.map(([k, v], j) => (
+                          <div key={k} className={`flex gap-3 py-2 text-[13px] ${j ? 'border-t border-slate-100' : ''}`}>
+                            <span className="w-[110px] shrink-0 text-slate-400">{k}</span>
+                            <span className="font-medium">{v}</span>
+                          </div>
+                        ))}
+                      </Card>
                     ))}
-                  </Card>
+                  </div>
                 ))}
               </div>
             )}
@@ -204,27 +210,6 @@ export default function DonorSummary() {
   );
 }
 
-function registerRows(d: DonorDetailDto): [string, string][][] {
-  return [
-    [
-      ['ชื่อ-นามสกุล', fullName(d)],
-      ['HN', d.hn],
-      ['เลขบัตรประชาชน', d.nationalId],
-      ['วันเกิด / อายุ', `${thaiDate(d.birthDate)} · ${d.age} ปี`],
-      ['กรุ๊ปเลือด', `${d.bloodGroup}${d.rh}`],
-    ],
-    [
-      ['ที่อยู่', d.address],
-      ['โทรศัพท์', d.phone],
-      ['LINE ID', d.lineId ?? '—'],
-    ],
-    [
-      ['ผู้รับไต', d.recipient.name],
-      ['ความสัมพันธ์', d.relation],
-      ['สถานะผู้รับ', d.recipient.status ? STATUS_META[d.recipient.status].label : '—'],
-    ],
-  ];
-}
 
 /** ผู้บริจาคจากสภากาชาด — บันทึกหลังผู้รับผ่าตัด (field จริงรอกำหนด) */
 function RedCrossDonor({ d, onBack }: { d: DonorDetailDto; onBack: () => void }) {

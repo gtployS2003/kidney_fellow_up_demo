@@ -1,3 +1,4 @@
+import { mockRegistration } from './registration';
 import type { RecipientDetailDto, RecipientStatus, CaseType, BloodGroup, Sex } from '@/types';
 
 /** ข้อมูลตัวอย่าง — ไม่ใช่ข้อมูลผู้ป่วยจริง */
@@ -75,6 +76,7 @@ export const recipientsDb: RecipientDetailDto[] = seeds.map(
       ? [{ firstName: extra.matchedDonor.name.replace(/^(นาย|นางสาว|นาง)/, '').split(' ')[0], lastName: extra.matchedDonor.name.split(' ')[1] ?? '', relation: extra.matchedDonor.relation, donorId: extra.matchedDonor.donorId }]
       : [],
     stageDates: { register: registeredAt },
+    registration: mockRegistration(Number(hn.slice(-3)) || 0, lastName, registeredAt, 'recipient'),
     ...extra,
   }),
 );
