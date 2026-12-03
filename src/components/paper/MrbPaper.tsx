@@ -184,17 +184,18 @@ export function PreMrbRecipientPaper({ s, f }: { s: MrbPartySummary; f: PreMrbFo
         {s.rrt && (
           <>
             <SectionHead>Renal replacement therapy</SectionHead>
+            <KV label="Prior transplant kidney" value={s.rrt.prior} lw={160} />
+            {/* since = วันที่เริ่ม Hemodialysis → อยู่แถวเดียวกัน */}
             <Cols>
               <Col>
-                <KV label="Prior transplant kidney" value={s.rrt.prior} lw={160} />
                 <KV label="Hemodialysis" value={s.rrt.hd} lw={160} />
               </Col>
               <Col>
                 <KV label="since" value={s.rrt.since} lw={50} />
-                <KV label="RRF" value={s.rrt.rrf} lw={50} />
               </Col>
             </Cols>
             <KV label="vascular access" value={s.rrt.access} lw={160} />
+            <KV label="RRF" value={s.rrt.rrf} lw={160} />
           </>
         )}
       </Page>

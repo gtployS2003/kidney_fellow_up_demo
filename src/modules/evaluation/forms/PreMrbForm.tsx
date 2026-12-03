@@ -251,17 +251,18 @@ function PartyView({ s, recipient, imaging, imagingSrc }: { s: MrbPartySummary; 
 
       {s.rrt && (
         <Card title="Renal replacement therapy" icon={Droplet} tone="cyan" src="จาก 1.2 Dialysis information">
+          <KV k="Prior transplant kidney" v={s.rrt.prior} />
+          {/* since = วันที่เริ่ม Hemodialysis → อยู่แถวเดียวกัน */}
           <Cols>
             <Col>
-              <KV k="Prior transplant kidney" v={s.rrt.prior} />
               <KV k="Hemodialysis" v={s.rrt.hd} />
             </Col>
             <Col>
               <KV k="since" v={s.rrt.since} />
-              <KV k="RRF" v={s.rrt.rrf} />
             </Col>
           </Cols>
           <KV k="vascular access" v={s.rrt.access} />
+          <KV k="RRF" v={s.rrt.rrf} />
         </Card>
       )}
 
