@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ClipboardList, Database, Save } from 'lucide-react';
+import { CircleCheck, ClipboardList, Database, Save } from 'lucide-react';
 import type { ChecklistItemDto, PersonChecklistDto, PersonKind } from '@/types';
 import { useAsync } from '@/hooks/useAsync';
 import { checklistSummary, matchingApi } from '@/services/api/matchingApi';
@@ -79,6 +79,7 @@ export function PreKtChecklistPanel({ kind, id, initialMode, onSaved }: { kind: 
                 {c.donor && <ChecklistColumn title="Donor" sub={`${c.donor.name} · HN ${c.donor.hn} · ${c.donor.relation}`} fg="#0f766e" bg="#f0fdfa" items={c.donorItems} onChange={(k, p) => setItem('donorItems', k, p)} />}
               </div>
               {!c.donor && <p className="text-xs text-slate-400">ผู้รับรายนี้ยังไม่มีผู้บริจาคมีชีวิต (รอไตจากสภากาชาด) จึงแสดงเฉพาะรายการของผู้รับ</p>}
+              <PassRule c={c} />
               <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3.5">
                 <Database className="h-3.5 w-3.5 text-slate-400" />
                 <span className="text-xs text-slate-400">ผลตรวจอัปเดตจาก iMed ล่าสุด {thaiDateTime(c.syncedAt)} · รายการที่รอผลจาก iMed ยังตัดสินไม่ได้</span>
@@ -99,6 +100,22 @@ export function PreKtChecklistPanel({ kind, id, initialMode, onSaved }: { kind: 
         </>
       )}
     </div>
+  );
+}
+
+/** กติกา “ตรวจผ่าน” อัตโนมัติ: ผ่านครบทุกข้อ (มีผู้บริจาค = ต้องผ่านครบทั้งคู่) + กรอก 1.1–1.5 / 1.1–1.4 ครบ */
+function PassRule({ c }: { c: PersonChecklistDto }) {
+  const r = checklistSummary(c.recipientItems);
+  const d = c.donor ? checklistSummary(c.donorItems) : null;
+  const all = r.pass === r.total && (!d || d.pass === d.total);
+  const who = c.donor ? 'ผู้รับและผู้บริจาค' : 'ผู้รับ';
+  return (
+    <p className={cn('flex items-center gap-2 rounded-[10px] border px-3 py-2.5 text-[12.5px]', all ? 'border-green-300 bg-green-50 font-semibold text-green-800' : 'border-slate-200 bg-slate-50 text-slate-600')}>
+      <CircleCheck className={cn('h-4 w-4 shrink-0', all ? 'text-green-600' : 'text-slate-400')} />
+      {all
+        ? `ผ่านครบทุกข้อแล้ว — เมื่อบันทึกผลการตัดสินและกรอกฟอร์ม Evaluation ครบ ${who}ย้ายเป็น “ตรวจผ่าน” อัตโนมัติ${c.donor ? ' (พร้อมกันทั้งคู่)' : ''}`
+        : `เมื่อแพทย์ตัดสิน “ผ่าน” ครบทุกข้อ${c.donor ? ' ทั้งผู้รับและผู้บริจาค' : ''} และกรอกฟอร์ม Evaluation ครบ (ผู้รับ 1.1–1.5${c.donor ? ' · ผู้บริจาค 1.1–1.4' : ''}) → ${who}ย้ายเป็น “ตรวจผ่าน” อัตโนมัติ${c.donor ? ' พร้อมกัน' : ''}`}
+    </p>
   );
 }
 

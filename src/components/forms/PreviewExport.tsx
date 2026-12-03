@@ -62,7 +62,7 @@ export function ExportMenu({ fileName, title }: { fileName: string; title: strin
               {
                 icon: FileText,
                 color: '#2563eb',
-                t: 'Word (.doc)',
+                t: 'Word (.docx)',
                 d: 'แก้ไขต่อได้',
                 fn: () => exportWord(fileName),
               },

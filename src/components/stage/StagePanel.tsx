@@ -338,7 +338,7 @@ function RegisterPanel({ cards, date, kind, person, openPreview }: { cards: Regi
                 {(
                   [
                     ['PDF', 'Save as PDF', FileText, printForm],
-                    ['Word (.doc)', 'แก้ไขต่อได้', FileText, () => exportWord(fileName)],
+                    ['Word (.docx)', 'แก้ไขต่อได้', FileText, () => exportWord(fileName)],
                     ['พิมพ์', 'ส่งไปเครื่องพิมพ์', Printer, printForm],
                   ] as const
                 ).map(([t, d, I, fn]) => (

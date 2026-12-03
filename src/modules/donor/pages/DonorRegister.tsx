@@ -16,6 +16,8 @@ import { useAsync } from '@/hooks/useAsync';
 import { recipientApi } from '@/services/api/recipientApi';
 import { donorApi } from '@/services/api/donorApi';
 import { ageFrom, cn, fullName } from '@/lib/format';
+import { EDUCATION, MARITAL, OCCUPATION } from '@/lib/lookups';
+import { CoverageField, RelationSelect } from '@/components/forms/RegFields';
 
 const initial = (recipientId = ''): DonorCreateDto => ({
   filledDate: new Date().toISOString().slice(0, 10),
@@ -104,6 +106,7 @@ export default function DonorRegister() {
     const missing: Partial<Record<Key, string>> = {};
     SECTIONS.forEach((s) => s.required.forEach((k) => !filled(k) && (missing[k] = 'กรุณากรอกข้อมูล')));
     if (!f.sameAddressAsRecipient && !f.address.trim()) missing.address = 'กรุณากรอกข้อมูล';
+    if (f.relation === 'อื่นๆ') missing.relation = 'กรุณาระบุความสัมพันธ์';
     if (Object.keys(missing).length) {
       setErrors(missing);
       const first = SECTIONS.find((s) => s.required.some((k) => missing[k])) ?? SECTIONS[4];
@@ -261,7 +264,7 @@ export default function DonorRegister() {
               </div>
             )}
             <Field label="ความสัมพันธ์กับผู้รับไต" required error={err('relation')} tag={pickedIntended !== null ? 'reg' : undefined}>
-              <TextInput placeholder="เช่น พี่ชาย, มารดา, คู่สมรส" {...bind('relation')} />
+              <RelationSelect value={f.relation} onChange={(v) => set('relation', v)} />
             </Field>
           </Section>
 
@@ -305,14 +308,14 @@ export default function DonorRegister() {
               </Field>
             </div>
             <Field label="สถานภาพ">
-              <ChoiceChips options={['โสด', 'สมรส', 'หม้าย', 'หย่า']} value={f.maritalStatus} onChange={(v) => set('maritalStatus', v)} />
+              <ChoiceChips options={MARITAL} value={f.maritalStatus} onChange={(v) => set('maritalStatus', v)} />
             </Field>
             <Field label="ระดับการศึกษาสูงสุด">
-              <ChoiceChips options={['ไม่มี', 'ประถมศึกษา', 'มัธยมศึกษา', 'ปวช.', 'ปวส.', 'อนุปริญญา', 'ปริญญาตรี']} value={f.education} onChange={(v) => set('education', v)} />
+              <ChoiceChips options={EDUCATION} value={f.education} onChange={(v) => set('education', v)} />
             </Field>
             <Field label="อาชีพ">
               <div className="flex flex-wrap items-center gap-2">
-                <ChoiceChips options={['ไม่มี', 'รับราชการ', 'รัฐวิสาหกิจ', 'ธุรกิจส่วนตัว/ค้าขาย', 'พนักงานเอกชน', 'นักเรียน/นักศึกษา', 'อื่นๆ']} value={f.occupation} onChange={(v) => set('occupation', v)} />
+                <ChoiceChips options={OCCUPATION} value={f.occupation} onChange={(v) => set('occupation', v)} />
                 {f.occupation === 'อื่นๆ' && <TextInput className="!h-9 !w-[220px]" placeholder="ระบุอาชีพ" {...bind('occupationOther')} />}
               </div>
             </Field>
@@ -331,7 +334,7 @@ export default function DonorRegister() {
               </Field>
             </div>
             <Field label="สิทธิการรักษา" required error={err('coverage')}>
-              <ChoiceChips options={['เบิกราชการ', 'รัฐวิสาหกิจ', 'เบิกเอกชน', 'เบิกประกัน', 'หลักประกันสุขภาพ (30 บาท)', 'ประกันสังคม', 'จ่ายเอง']} value={f.coverage} onChange={(v) => set('coverage', v)} />
+              <CoverageField hn={f.hn} value={f.coverage} onChange={(v) => set('coverage', v)} />
             </Field>
           </Section>
 

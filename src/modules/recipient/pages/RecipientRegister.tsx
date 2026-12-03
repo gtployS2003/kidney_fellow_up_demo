@@ -14,6 +14,8 @@ import { stagger } from '@/components/ui/motion';
 import { Section, SubHeading } from '@/components/forms/RegSection';
 import { recipientApi } from '@/services/api/recipientApi';
 import { ageFrom, cn } from '@/lib/format';
+import { EDUCATION, MARITAL, OCCUPATION } from '@/lib/lookups';
+import { CoverageField, RelationSelect } from '@/components/forms/RegFields';
 
 const MAX_DONORS = 4;
 const emptyDonor = (): IntendedDonor => ({ firstName: '', lastName: '', age: '', relation: '' });
@@ -186,15 +188,15 @@ export default function RecipientRegister() {
               </Field>
             </div>
             <Field label="สถานภาพ">
-              <ChoiceChips options={['โสด', 'สมรส', 'หม้าย', 'หย่า']} value={f.maritalStatus} onChange={(v) => set('maritalStatus', v)} />
+              <ChoiceChips options={MARITAL} value={f.maritalStatus} onChange={(v) => set('maritalStatus', v)} />
             </Field>
             <Field label="ระดับการศึกษาสูงสุด">
-              <ChoiceChips options={['ไม่มี', 'ประถมศึกษา', 'มัธยมศึกษา', 'ปวช.', 'ปวส.', 'อนุปริญญา', 'ปริญญาตรี']} value={f.education} onChange={(v) => set('education', v)} />
+              <ChoiceChips options={EDUCATION} value={f.education} onChange={(v) => set('education', v)} />
             </Field>
             <Field label="อาชีพ">
               <div className="flex flex-wrap items-center gap-2">
                 <ChoiceChips
-                  options={['ไม่มี', 'รับราชการ', 'รัฐวิสาหกิจ', 'ธุรกิจส่วนตัว/ค้าขาย', 'พนักงานเอกชน', 'นักเรียน/นักศึกษา', 'อื่นๆ']}
+                  options={OCCUPATION}
                   value={f.occupation}
                   onChange={(v) => set('occupation', v)}
                 />
@@ -223,11 +225,7 @@ export default function RecipientRegister() {
               </Field>
             </div>
             <Field label="สิทธิการรักษา" required error={err('coverage')}>
-              <ChoiceChips
-                options={['เบิกราชการ', 'รัฐวิสาหกิจ', 'เบิกเอกชน', 'เบิกประกัน', 'หลักประกันสุขภาพ (30 บาท)', 'ประกันสังคม', 'จ่ายเอง']}
-                value={f.coverage}
-                onChange={(v) => set('coverage', v)}
-              />
+              <CoverageField hn={f.hn} value={f.coverage} onChange={(v) => set('coverage', v)} />
             </Field>
           </Section>
 
@@ -315,7 +313,7 @@ export default function RecipientRegister() {
               {f.hasIntendedDonor === 'yes' && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                   <div className="overflow-hidden rounded-[10px] border border-slate-200">
-                    <div className="grid grid-cols-[32px_1fr_1fr_90px_170px_36px] gap-2.5 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500">
+                    <div className="grid grid-cols-[32px_1fr_1fr_90px_190px_36px] gap-2.5 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500">
                       <span>#</span>
                       <span>ชื่อ</span>
                       <span>นามสกุล</span>
@@ -331,13 +329,13 @@ export default function RecipientRegister() {
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: 'auto' }}
                           exit={{ opacity: 0, height: 0 }}
-                          className="grid grid-cols-[32px_1fr_1fr_90px_170px_36px] items-center gap-2.5 border-t border-slate-100 px-3 py-2"
+                          className="grid grid-cols-[32px_1fr_1fr_90px_190px_36px] items-start gap-2.5 border-t border-slate-100 px-3 py-2"
                         >
-                          <span className="text-[13px] text-slate-600">{i + 1}</span>
+                          <span className="pt-2 text-[13px] text-slate-600">{i + 1}</span>
                           <TextInput className="!h-9" placeholder="ชื่อ" value={d.firstName} onChange={(e) => updateDonor(i, { firstName: e.target.value })} />
                           <TextInput className="!h-9" placeholder="นามสกุล" value={d.lastName} onChange={(e) => updateDonor(i, { lastName: e.target.value })} />
                           <TextInput className="!h-9" inputMode="numeric" placeholder="อายุ" value={d.age ?? ''} onChange={(e) => updateDonor(i, { age: e.target.value === '' ? '' : Number(e.target.value) })} />
-                          <TextInput className="!h-9" placeholder="เช่น บุตร, คู่สมรส" value={d.relation} onChange={(e) => updateDonor(i, { relation: e.target.value })} />
+                          <RelationSelect compact value={d.relation} onChange={(relation) => updateDonor(i, { relation })} />
                           <button
                             type="button"
                             disabled={donors.length === 1}

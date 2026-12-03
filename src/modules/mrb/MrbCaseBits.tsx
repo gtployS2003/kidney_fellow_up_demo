@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeftRight, ArrowRight, History } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Eye, History } from 'lucide-react';
 import type { MrbCaseDto, PersonKind } from '@/types';
 import type { AnyForm, FormKey } from '@/modules/evaluation/forms/data';
 import { mrbApi } from '@/services/api/mrbApi';
@@ -94,5 +94,14 @@ export function MrbCaseBanner({ c, here, date, sub }: { c: MrbCaseDto; here: Per
         </span>
       </div>
     </div>
+  );
+}
+
+/** แถบแจ้งในหน้าผู้บริจาค: ฟอร์ม 2.1 / 2.2 กรอกที่หน้าผู้รับที่เดียว */
+export function DonorViewOnly() {
+  return (
+    <p className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+      <Eye className="h-4 w-4 shrink-0 text-slate-500" /> ดูอย่างเดียว — ฟอร์มนี้เป็นของเคสคู่ และกรอก/แก้ไขที่หน้าผู้รับเท่านั้น (ใช้ลิงก์ “ไปหน้าผู้รับ” ด้านล่าง)
+    </p>
   );
 }

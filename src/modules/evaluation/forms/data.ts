@@ -164,21 +164,17 @@ export function bsa(w: string, h: string): string {
 }
 
 // ---------- 1.5 Summary & plan ----------
-export type TrackStatus = 'sent' | 'waiting' | 'pass' | 'fail';
-export interface TrackItem {
+/** รายการใน 1.5 / 1.4 — ติ๊กเลือกส่งตรวจ / ส่ง consult (+ เหตุผล “for …”) แล้วปริ้น · ไม่มีผ่าน / ไม่ผ่าน (ผลตัดสินอยู่ที่ Pre-KT checklist) */
+export interface PlanPick {
   selected: boolean;
   reason?: string;
-  status: TrackStatus;
-  date: string;
-  fromHis?: boolean;
-  fail?: { what: string; where: string; why: string; followStatus: TrackStatus };
 }
 export const PLAN_ITEMS = [
   ['Complete Lab and serology', 'CT angiography of aorta'],
   ['CXR and ECG 12 lead', 'CT angiography/ MRA of cerebral arteries'],
   ['USG whole abdomen', 'Doppler study of lower extremities'],
   ['DTPA renal scan', 'VCUG'],
-  ['Mammography', 'Anti-A / B tier'],
+  ['Mammography', 'Anti-A / B titer'],
 ];
 export const CONSULTS: { key: string; label: string; forField: boolean }[] = [
   { key: 'gastro', label: 'Consult gastroenterologist', forField: true },
@@ -195,8 +191,8 @@ export const VACCINES = ['Influenza vaccine', 'COVID vaccine', 'HBV vaccines', '
 export interface PlanForm {
   date: string;
   medicalProblems: string;
-  plan: Record<string, TrackItem>;
-  consults: Record<string, TrackItem>;
+  plan: Record<string, PlanPick>;
+  consults: Record<string, PlanPick>;
   vaccines: Record<string, { selected: boolean; detail: string }>;
   requestOf: string;
   requestFrom: string;
@@ -206,9 +202,21 @@ export interface PlanForm {
 
 // ---------- 2.1 สรุป case ก่อนเข้า MRB (ข้อมูลส่วนใหญ่ดึงอัตโนมัติ — กรอกเฉพาะช่องด้านล่าง) ----------
 export type GoHla = '' | 'yes' | 'no' | 'consult';
+/** 2.1 Imaging — แพทย์กรอกวันที่ + ผลในหน้า 2.1 (ไม่มีใน 1.5 / 1.4) · DB: FormItem ของหัวข้อ IMG-R-… / IMG-D-… */
+export const IMAGING_R = ['CXR', 'EKG', 'Echo', 'CAG', 'CTWA', 'EGD', 'Colonoscope'] as const;
+export const IMAGING_D = ['CXR', 'EKG', 'CTA', 'Renal scan'] as const;
+export interface ImagingEntry {
+  date: string;
+  result: string;
+}
+const blankImaging = (list: readonly string[]) => Object.fromEntries(list.map((k) => [k, { date: '', result: '' }])) as Record<string, ImagingEntry>;
+
 export interface PreMrbForm {
   /** วันที่เข้า MRB */
   date: string;
+  /** Imaging ผู้รับ / ผู้บริจาค (กรอกในหน้า 2.1) */
+  imagingR: Record<string, ImagingEntry>;
+  imagingD: Record<string, ImagingEntry>;
   epts: string;
   commentRecipient: string;
   commentDonor: string;
@@ -298,8 +306,8 @@ export function emptyPreLiving(): PreLivingForm {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const allPlan = () => Object.fromEntries(PLAN_ITEMS.flat().map((k) => [k, { selected: false, status: 'sent' as TrackStatus, date: '' }]));
-const allConsults = () => Object.fromEntries(CONSULTS.map((c) => [c.key, { selected: false, status: 'sent' as TrackStatus, date: '', reason: '' }]));
+const allPlan = () => Object.fromEntries(PLAN_ITEMS.flat().map((k) => [k, { selected: false }]));
+const allConsults = () => Object.fromEntries(CONSULTS.map((c) => [c.key, { selected: false, reason: '' }]));
 
 /** ฟอร์มเปล่า */
 export function emptyForm(key: FormKey): AnyForm {
@@ -319,7 +327,7 @@ export function emptyForm(key: FormKey): AnyForm {
     case 'plan':
       return { date: today(), medicalProblems: '', plan: allPlan(), consults: allConsults(), vaccines: Object.fromEntries(VACCINES.map((v) => [v, { selected: false, detail: '' }])), requestOf: '', requestFrom: '', other: '', physician: 'นพ.สมเกียรติ วงศ์ไทย' } satisfies PlanForm;
     case 'preMrb':
-      return { date: today(), epts: '', commentRecipient: '', commentDonor: '', goHla: '' } satisfies PreMrbForm;
+      return { date: today(), imagingR: blankImaging(IMAGING_R), imagingD: blankImaging(IMAGING_D), epts: '', commentRecipient: '', commentDonor: '', goHla: '' } satisfies PreMrbForm;
     case 'mrb':
       return {
         date: today(), result: '', donorResult: '', note: '', coverage: '', planRecipient: ['', '', '', '', ''], planDonor: ['', '', '', '', ''],
@@ -372,18 +380,14 @@ export function sampleForm(key: FormKey, sex: 'male' | 'female', kind: 'recipien
     }
     case 'plan': {
       const f = base as PlanForm;
-      const sel = (rec: Record<string, TrackItem>, k: string, s: TrackStatus, d: string, extra: Partial<TrackItem> = {}) => (rec[k] = { ...rec[k], selected: true, status: s, date: d, ...extra });
-      sel(f.plan, 'Complete Lab and serology', 'pass', '2025-07-02', { fromHis: true });
-      sel(f.plan, 'CXR and ECG 12 lead', 'pass', '2025-07-02', { fromHis: true });
-      sel(f.plan, 'USG whole abdomen', 'pass', '2025-07-15');
-      sel(f.plan, 'CT angiography of aorta', 'waiting', '2026-10-20');
-      sel(f.plan, 'Doppler study of lower extremities', 'sent', '2026-10-28');
-      if (sex === 'female') sel(f.plan, 'Mammography', 'pass', '2025-07-20');
-      sel(f.consults, 'cardio', 'pass', '2025-08-10', { reason: 'ประเมินก่อนผ่าตัด' });
-      sel(f.consults, 'surgeon', 'waiting', '2026-10-14', { reason: 'ประเมินหลอดเลือด' });
-      sel(f.consults, 'psych', 'pass', '2025-08-04');
-      sel(f.consults, 'dentist', 'fail', '2025-08-20', { reason: 'ตรวจสุขภาพช่องปาก', fail: { what: 'ถอนฟันผุ 2 ซี่ และอุดฟัน 1 ซี่', where: 'ทันตกรรม รพ.ม.นเรศวร', why: 'ฟันผุลึก เสี่ยงติดเชื้อหลังได้รับยากดภูมิ', followStatus: 'sent' } });
-      sel(f.consults, 'social', 'pass', '2025-08-04');
+      const sel = (rec: Record<string, PlanPick>, k: string, reason?: string) => (rec[k] = { ...rec[k], selected: true, ...(reason ? { reason } : {}) });
+      ['Complete Lab and serology', 'CXR and ECG 12 lead', 'USG whole abdomen', 'CT angiography of aorta', 'Doppler study of lower extremities'].forEach((k) => sel(f.plan, k));
+      if (sex === 'female') sel(f.plan, 'Mammography');
+      sel(f.consults, 'cardio', 'ประเมินก่อนผ่าตัด');
+      sel(f.consults, 'surgeon', 'ประเมินหลอดเลือด');
+      sel(f.consults, 'psych');
+      sel(f.consults, 'dentist');
+      sel(f.consults, 'social');
       f.vaccines['Influenza vaccine'] = { selected: true, detail: 'ได้รับแล้ว 05/2568' };
       f.vaccines['COVID vaccine'] = { selected: true, detail: 'เข็ม 3 · 2566' };
       f.vaccines['HBV vaccines'] = { selected: true, detail: 'กำลังฉีด เข็ม 2/4' };
@@ -391,7 +395,22 @@ export function sampleForm(key: FormKey, sex: 'male' | 'female', kind: 'recipien
       return { ...f, date: '2025-06-26', medicalProblems: 'ESRD จาก hypertensive nephropathy · HD 3 ครั้ง/สัปดาห์ ตั้งแต่ มี.ค. 2567 · HT, Dyslipidemia', requestOf: 'ประวัติการผ่าตัดสร้าง AVF', requestFrom: 'รพ.พุทธชินราช' };
     }
     case 'preMrb':
-      return { date: '2025-12-20', epts: '12', commentRecipient: 'ผลประเมินครบ · เตรียมนำเสนอ MRB', commentDonor: 'เหมาะสมเป็นผู้บริจาค · แนะนำผ่าตัดไตซ้าย', goHla: 'yes' } satisfies PreMrbForm;
+      return {
+        date: '2025-12-20',
+        imagingR: {
+          ...blankImaging(IMAGING_R),
+          CXR: { date: '2025-07-02', result: 'normal' },
+          EKG: { date: '2025-07-02', result: 'LVH' },
+          Echo: { date: '2025-07-15', result: 'EF 62%' },
+          CTWA: { date: '2026-10-20', result: 'no significant stenosis' },
+        },
+        imagingD: {
+          CXR: { date: '2025-09-05', result: 'normal' },
+          EKG: { date: '2025-09-05', result: 'normal' },
+          CTA: { date: '2025-09-18', result: 'single artery' },
+          'Renal scan': { date: '2025-09-22', result: 'L 49% R 51%' },
+        },
+        epts: '12', commentRecipient: 'ผลประเมินครบ · เตรียมนำเสนอ MRB', commentDonor: 'เหมาะสมเป็นผู้บริจาค · แนะนำผ่าตัดไตซ้าย', goHla: 'yes' } satisfies PreMrbForm;
     case 'mrb': {
       const pre = emptyPreLiving();
       Object.assign(pre, {
@@ -422,15 +441,4 @@ export function sampleForm(key: FormKey, sex: 'male' | 'female', kind: 'recipien
       return { ...f, date: '2026-09-14', rhGroup: '+', chronic: 'ไม่มี', meds: 'ไม่มี', otherHistory: 'ผู้รับเป็นโรคไตเรื้อรัง' };
     }
   }
-}
-
-/** สรุปสถานะการติดตามของฟอร์ม 1.5 */
-export function planSummary(f: PlanForm) {
-  const items = [...Object.values(f.plan), ...Object.values(f.consults)].filter((i) => i.selected);
-  return {
-    total: items.length,
-    pass: items.filter((i) => i.status === 'pass').length,
-    fail: items.filter((i) => i.status === 'fail').length,
-    waiting: items.filter((i) => i.status === 'sent' || i.status === 'waiting').length,
-  };
 }

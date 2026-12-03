@@ -8,7 +8,7 @@ import { FSection, FormLoading } from '@/components/forms/FormBits';
 import { Checkbox, ChoiceChips, Field, TextInput, Textarea } from '@/components/ui/Form';
 import { PostMrbPaper, PreLivingPaper } from '@/components/paper/MrbPaper';
 import { cn, fullName } from '@/lib/format';
-import { MrbCaseBanner, useMrbCase, useMrbRecord } from '@/modules/mrb/MrbCaseBits';
+import { DonorViewOnly, MrbCaseBanner, useMrbCase, useMrbRecord } from '@/modules/mrb/MrbCaseBits';
 import { COVERAGES, FORM_META, type MrbForm as F, type PassFail, type PreLivingForm } from './data';
 import type { FormProps } from './types';
 
@@ -82,6 +82,8 @@ function Inner({ rec, kind, done, onSaved, initialMode, c }: FormProps & { c: Mr
   const next = nextStatus(c, f);
   const setPlan = (k: 'planRecipient' | 'planDonor', i: number, v: string) => patch({ [k]: f[k].map((x, j) => (j === i ? v : x)) } as Partial<F>);
 
+  // ผู้บริจาคดูอย่างเดียว — ฟอร์ม 2.2 กรอกที่หน้าผู้รับที่เดียว
+  const ro = kind === 'donor';
   const preview = (
     <div className="paper-stack">
       <PostMrbPaper c={c} f={f} />
@@ -99,9 +101,11 @@ function Inner({ rec, kind, done, onSaved, initialMode, c }: FormProps & { c: Mr
       patient={rec}
       dateLabel="วันที่พิจารณา"
       date={f.date}
-      onDate={(date) => patch({ date })}
+      onDate={ro ? undefined : (date) => patch({ date })}
       preview={preview}
-      onSave={async (draft) => {
+      readOnly={ro}
+      notice={ro ? <DonorViewOnly /> : undefined}
+      onSave={ro ? undefined : async (draft) => {
         if (!draft && !f.result) throw new Error('กรุณาเลือกผลของผู้รับ');
         if (!draft && hasDonor && !f.donorResult) throw new Error('กรุณาเลือกผลของผู้บริจาค');
         if (!draft && needReason) throw new Error('กรุณาระบุเหตุผลใน Note');
@@ -112,6 +116,7 @@ function Inner({ rec, kind, done, onSaved, initialMode, c }: FormProps & { c: Mr
       fileName={`${FORM_META.mrb.fileName}-${c.recipient.hn}`}
     >
       <MrbCaseBanner c={c} here={kind} date={f.date} sub="mrb" />
+      <fieldset disabled={ro} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 
       <section className="flex flex-col gap-3.5 rounded-2xl border border-slate-200 bg-white p-5">
         <p className="flex items-center gap-2 text-sm font-bold">
@@ -389,7 +394,8 @@ function Inner({ rec, kind, done, onSaved, initialMode, c }: FormProps & { c: Mr
         </Field>
       </FSection>
 
-      {next && (
+      </fieldset>
+      {next && !ro && (
         <p className="flex items-center gap-2.5 rounded-xl border border-green-200 bg-green-50 px-3 py-3 text-[12.5px] text-green-800">
           <ArrowRight className="h-4 w-4 shrink-0" /> เมื่อบันทึก → {next}
         </p>

@@ -29,7 +29,7 @@ export function Page({ children, gap = 9 }: { children: ReactNode; gap?: number 
 /** โลโก้ + ชื่อโรงพยาบาล (มุมซ้ายบนของทุกฟอร์ม) */
 export function Brand() {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div data-brand="1" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <img src={logoSrc} alt="โลโก้โรงพยาบาลมหาวิทยาลัยนเรศวร" style={{ width: 124, height: 57, objectFit: 'contain' }} />
       <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
         <span style={{ fontSize: 17, fontWeight: 600, color: '#1f4e9c' }}>โรงพยาบาลมหาวิทยาลัยนเรศวร</span>
@@ -56,7 +56,7 @@ export function R({ children, gap = 14, style }: { children: ReactNode; gap?: nu
 /** ช่องติ๊ก */
 export function Box({ on }: { on?: boolean }) {
   return (
-    <span style={{ width: 12, height: 12, border: `1px solid ${INK}`, borderRadius: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box' }}>
+    <span data-box={on ? '1' : '0'} style={{ width: 12, height: 12, border: `1px solid ${INK}`, borderRadius: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box' }}>
       {on && (
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={VALUE} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 6 9 17l-5-5" />

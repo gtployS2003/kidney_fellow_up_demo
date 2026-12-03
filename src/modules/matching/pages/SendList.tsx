@@ -123,7 +123,7 @@ export default function SendList() {
                   <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute right-0 z-30 mt-2 w-[210px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-pop">
                     {[
                       { t: 'PDF', d: 'Save as PDF', I: FileText, fn: printForm },
-                      { t: 'Word (.doc)', d: 'แก้ไขต่อได้', I: FileText, fn: () => exportWord(`KT-redcross-list-${new Date().toISOString().slice(0, 10)}`) },
+                      { t: 'Word (.docx)', d: 'แก้ไขต่อได้', I: FileText, fn: () => exportWord(`KT-redcross-list-${new Date().toISOString().slice(0, 10)}`) },
                       { t: 'พิมพ์', d: 'ส่งไปเครื่องพิมพ์', I: Printer, fn: printForm },
                     ].map((o) => (
                       <button key={o.t} type="button" onClick={() => { setMenu(false); setTimeout(o.fn, 50); }} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50">

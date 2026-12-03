@@ -47,7 +47,7 @@ export default function ReportDetail() {
               <div className="absolute right-0 z-30 mt-2 w-[180px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-pop">
                 {[
                   ['PDF', FileText, printForm],
-                  ['Word (.doc)', FileText, () => exportWord(`KT-report-${def.key}`)],
+                  ['Word (.docx)', FileText, () => exportWord(`KT-report-${def.key}`)],
                   ['พิมพ์', Printer, printForm],
                 ].map(([t, I, fn]) => {
                   const Icon = I as typeof FileText;

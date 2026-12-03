@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { Activity, ClipboardList, Clock, Droplet, FlaskConical, HeartPulse, Image as ImageIcon, Info, Pill, UserRound, type LucideIcon } from 'lucide-react';
+import { Activity, ClipboardList, Clock, Droplet, FlaskConical, HeartPulse, Image as ImageIcon, Info, Pill, Stethoscope, UserRound, type LucideIcon } from 'lucide-react';
 import type { MrbCaseDto, MrbPartySummary, MrbRow, MrbSummaryDto } from '@/types';
 import { FormShell } from '@/components/forms/FormShell';
 import { FSection, FormLoading } from '@/components/forms/FormBits';
@@ -9,8 +9,8 @@ import { PreMrbDonorPaper, PreMrbRecipientPaper } from '@/components/paper/MrbPa
 import { useAsync } from '@/hooks/useAsync';
 import { mrbApi } from '@/services/api/mrbApi';
 import { cn, fullName, thaiDate } from '@/lib/format';
-import { MrbCaseBanner, useMrbCase, useMrbRecord } from '@/modules/mrb/MrbCaseBits';
-import { FORM_META, type GoHla, type PreMrbForm as F } from './data';
+import { DonorViewOnly, MrbCaseBanner, useMrbCase, useMrbRecord } from '@/modules/mrb/MrbCaseBits';
+import { FORM_META, IMAGING_D, IMAGING_R, type GoHla, type ImagingEntry, type PreMrbForm as F } from './data';
 import type { FormProps } from './types';
 import { ImedLoading } from '@/components/ui/ImedLoading';
 
@@ -146,12 +146,11 @@ function Tile({ tone, label, value, sub }: { tone: Tone; label: string; value: s
   );
 }
 
-function PartyView({ s, recipient }: { s: MrbPartySummary; recipient: boolean }) {
+function PartyView({ s, recipient, imaging, imagingSrc }: { s: MrbPartySummary; recipient: boolean; imaging: ReactNode; imagingSrc: string }) {
   const g = s.general;
   const allRows = [...s.labs.flatMap((x) => x.rows), ...s.imaging, ...s.consults, ...s.vaccines];
   const waiting = allRows.filter((r) => !r[1]);
   const labWait = pendingOf(s.labs.flatMap((x) => x.rows));
-  const otherWait = pendingOf([...s.imaging, ...s.consults, ...s.vaccines]);
   const h: Record<string, string> = Object.fromEntries(s.history.map((r) => [r[0], r[1]]));
   const sens: Record<string, string> = Object.fromEntries((s.sensitization ?? []).map((r) => [r[0], r[1]]));
   const comorb: string[] = (h['Comorbidity'] ?? '').split(/,\s*(?![^()]*\))/).filter(Boolean);
@@ -303,10 +302,13 @@ function PartyView({ s, recipient }: { s: MrbPartySummary; recipient: boolean })
         <TableCols groups={s.labs} />
       </Card>
 
-      <Card title={s.scoring ? 'Imaging · Consultation · Vaccination · Scoring' : 'Imaging · Consultation · Vaccination'} icon={ImageIcon} tone="slate" src={recipient ? 'จาก 1.5' : 'จาก 1.4'} badge={<Wait n={otherWait} />}>
+      <Card title="Imaging" icon={ImageIcon} tone="slate" src={imagingSrc} badge={<Wait n={pendingOf(s.imaging)} />}>
+        {imaging}
+      </Card>
+
+      <Card title={s.scoring ? 'Consultation · Vaccination · Scoring' : 'Consultation · Vaccination'} icon={Stethoscope} tone="slate" src={recipient ? 'จาก 1.5' : 'จาก 1.4'} badge={<Wait n={pendingOf([...s.consults, ...s.vaccines])} />}>
         <TableCols
           groups={[
-            { title: 'Imaging', rows: s.imaging },
             { title: 'Consultation', rows: s.consults },
             { title: 'Vaccination', rows: s.vaccines },
             ...(s.scoring ? [{ title: 'Scoring', rows: s.scoring }] : []),
@@ -314,6 +316,47 @@ function PartyView({ s, recipient }: { s: MrbPartySummary; recipient: boolean })
         />
       </Card>
     </>
+  );
+}
+
+/** วันที่สั้นแบบ พ.ศ. 2 หลัก เช่น 02/07/68 */
+function shortThai(iso: string) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${String((Number(y) + 543) % 100).padStart(2, '0')}`;
+}
+/** Imaging ที่กรอกในฟอร์ม → แถวแสดงผล (ไม่มีวันที่และผล = รอผล) */
+const imagingRows = (list: readonly string[], v: Record<string, ImagingEntry>): MrbRow[] =>
+  list.map((k): MrbRow => {
+    const e = v[k] ?? { date: '', result: '' };
+    return [k, [shortThai(e.date), e.result].filter(Boolean).join(' · ')];
+  });
+
+/** ตารางกรอก Imaging: วันที่ตรวจ + ผล (ผู้บริจาคดูอย่างเดียว) */
+function ImagingEditor({ list, value, onChange, readOnly }: { list: readonly string[]; value: Record<string, ImagingEntry>; onChange: (v: Record<string, ImagingEntry>) => void; readOnly: boolean }) {
+  const set = (k: string, p: Partial<ImagingEntry>) => onChange({ ...value, [k]: { ...(value[k] ?? { date: '', result: '' }), ...p } });
+  return (
+    <div className="overflow-hidden rounded-[10px] border border-slate-200">
+      <div className="grid grid-cols-[130px_170px_1fr] gap-2.5 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[12px] font-semibold text-slate-500">
+        <span>รายการ</span>
+        <span>วันที่ตรวจ</span>
+        <span>ผล</span>
+      </div>
+      {list.map((k, i) => {
+        const e = value[k] ?? { date: '', result: '' };
+        const wait = !e.date && !e.result;
+        return (
+          <div key={k} className={cn('grid grid-cols-[130px_170px_1fr] items-center gap-2.5 px-3 py-1.5', i > 0 && 'border-t border-slate-100', wait && 'bg-amber-50/60')}>
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700">
+              {k}
+              {wait && <Clock className="h-3.5 w-3.5 text-amber-600" />}
+            </span>
+            <TextInput type="date" className="!h-9 w-full" disabled={readOnly} value={e.date} onChange={(ev) => set(k, { date: ev.target.value })} />
+            <TextInput className="!h-9 w-full" disabled={readOnly} placeholder={readOnly ? '' : 'เช่น normal, EF 62%'} value={e.result} onChange={(ev) => set(k, { result: ev.target.value })} />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -346,21 +389,33 @@ function Inner({ c, rec, kind, done, onSaved, initialMode }: FormProps & { c: Mr
   const [tab, setTab] = useState<'recipient' | 'donor'>(kind === 'donor' && c.donor ? 'donor' : 'recipient');
   if (!f) return <FormLoading />;
   if (!sum) return <ImedLoading what="ข้อมูลสรุป case" api="GetPatientInfoHD · GetLabHDResult" />;
-  const s = tab === 'donor' && sum.donor ? sum.donor : sum.recipient;
+  // ผู้บริจาคดูอย่างเดียว — ฟอร์ม 2.1 กรอกที่หน้าผู้รับที่เดียว
+  const ro = kind === 'donor';
+  const imgR = f.imagingR ?? {};
+  const imgD = f.imagingD ?? {};
+  const view: MrbSummaryDto = {
+    ...sum,
+    recipient: { ...sum.recipient, imaging: imagingRows(IMAGING_R, imgR) },
+    donor: sum.donor ? { ...sum.donor, imaging: imagingRows(IMAGING_D, imgD) } : sum.donor,
+  };
+  const isDonorTab = tab === 'donor' && !!view.donor;
+  const s = isDonorTab && view.donor ? view.donor : view.recipient;
 
   return (
     <FormShell
       initialMode={initialMode}
       title={FORM_META.preMrb.title}
-      desc="2.1 MRB · เคสร่วมผู้รับ + ผู้บริจาค · ดึงข้อมูลอัตโนมัติจากลงทะเบียน, 1.1–1.5 และผล Lab"
+      desc="2.1 MRB · เคสร่วมผู้รับ + ผู้บริจาค · ดึงข้อมูลอัตโนมัติจากลงทะเบียน, 1.1–1.5 และผล Lab · Imaging กรอกในหน้านี้"
       icon={ClipboardList}
       gradient={['#14b8a6', '#0f766e']}
       patient={rec}
       dateLabel="วันที่เข้า MRB"
       date={f.date}
-      onDate={(date) => patch({ date })}
-      preview={<Papers sum={sum} f={f} />}
-      onSave={save}
+      onDate={ro ? undefined : (date) => patch({ date })}
+      preview={<Papers sum={view} f={f} />}
+      onSave={ro ? undefined : save}
+      readOnly={ro}
+      notice={ro ? <DonorViewOnly /> : undefined}
       savedInfo={info}
       fileName={`${FORM_META.preMrb.fileName}-${c.recipient.hn}`}
     >
@@ -381,7 +436,20 @@ function Inner({ c, rec, kind, done, onSaved, initialMode }: FormProps & { c: Mr
           ))}
         </div>
       )}
-      <PartyView s={s} recipient={tab === 'recipient'} />
+      <PartyView
+        s={s}
+        recipient={!isDonorTab}
+        imagingSrc={ro ? 'กรอกที่หน้าผู้รับ' : 'กรอกในหน้านี้'}
+        imaging={
+          <ImagingEditor
+            list={isDonorTab ? IMAGING_D : IMAGING_R}
+            value={isDonorTab ? imgD : imgR}
+            onChange={(v) => patch(isDonorTab ? { imagingD: v } : { imagingR: v })}
+            readOnly={ro}
+          />
+        }
+      />
+      <fieldset disabled={ro} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
       <FSection title="ความเห็นก่อนเข้า MRB">
         {tab === 'recipient' && (
           <Field label="EPTS (%)">
@@ -404,9 +472,12 @@ function Inner({ c, rec, kind, done, onSaved, initialMode }: FormProps & { c: Mr
           </div>
         )}
       </FSection>
-      <p className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
-        <Info className="h-4 w-4 shrink-0" /> ข้อมูลในหน้านี้แก้ไขไม่ได้ — ถ้าต้องแก้ ให้แก้ที่ฟอร์มต้นทาง (ลงทะเบียน / 1.1–1.5 / Lab) แล้วหน้านี้จะอัปเดตตาม · กรอกได้เฉพาะ วันที่เข้า MRB, EPTS, Comment, Go on HLA typing?
-      </p>
+      </fieldset>
+      {!ro && (
+        <p className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
+          <Info className="h-4 w-4 shrink-0" /> ข้อมูลที่ดึงมาแก้ไขในหน้านี้ไม่ได้ — ถ้าต้องแก้ ให้แก้ที่ฟอร์มต้นทาง (ลงทะเบียน / 1.1–1.5 / Lab) · กรอกได้เฉพาะ วันที่เข้า MRB, Imaging, EPTS, Comment, Go on HLA typing?
+        </p>
+      )}
     </FormShell>
   );
 }

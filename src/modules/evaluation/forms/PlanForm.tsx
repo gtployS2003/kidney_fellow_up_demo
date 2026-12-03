@@ -1,108 +1,43 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Check, ClipboardCheck, CornerDownRight, Paperclip } from 'lucide-react';
+import { ClipboardCheck, Info } from 'lucide-react';
 import { FormShell } from '@/components/forms/FormShell';
 import { Box, FSection, FormLoading, useFormRecord } from '@/components/forms/FormBits';
-import { DataTag, Field, Select, TextInput, Textarea } from '@/components/ui/Form';
-import { Badge, TONES } from '@/components/ui/Badge';
+import { Field, Select, TextInput, Textarea } from '@/components/ui/Form';
+import { Badge } from '@/components/ui/Badge';
 import { Brand, Fld, Line, Opt, Page, PatientHead, R, TableHead, Title, VALUE, bt, cellPad, tbl } from '@/components/paper/Sheet';
 import { cn, thaiDate } from '@/lib/format';
-import { CONSULTS, FORM_META, PLAN_ITEMS, VACCINES, planSummary, type PlanForm as F, type TrackItem, type TrackStatus } from './data';
+import { CONSULTS, FORM_META, PLAN_ITEMS, VACCINES, type PlanForm as F, type PlanPick } from './data';
 import type { FormProps } from './types';
-
-const ST: Record<TrackStatus, { label: string; fg: string; bg: string; bd: string }> = {
-  sent: { label: 'ส่งตรวจแล้ว', fg: '#1d4ed8', bg: '#dbeafe', bd: '#93c5fd' },
-  waiting: { label: 'รอผล', fg: '#a16207', bg: '#fef9c3', bd: '#fde047' },
-  pass: { label: 'ผ่าน', fg: '#15803d', bg: '#dcfce7', bd: '#86efac' },
-  fail: { label: 'ไม่ผ่าน', fg: '#b91c1c', bg: '#fee2e2', bd: '#fca5a5' },
-};
-
-function StatusSelect({ value, onChange }: { value: TrackStatus; onChange: (v: TrackStatus) => void }) {
-  const s = ST[value];
-  return (
-    <Select value={value} onChange={(e) => onChange(e.target.value as TrackStatus)} className="!h-8 !w-[124px] !rounded-lg !text-[12.5px] !font-semibold" style={{ background: s.bg, color: s.fg, borderColor: s.bd }}>
-      {(Object.keys(ST) as TrackStatus[]).map((k) => (
-        <option key={k} value={k}>
-          {ST[k].label}
-        </option>
-      ))}
-    </Select>
-  );
-}
 
 export function PlanForm({ rec, kind, done, onSaved, initialMode }: FormProps) {
   const { form: f, patch, save, info } = useFormRecord<F>(rec, kind, 'plan', done, onSaved);
   if (!f) return <FormLoading />;
 
-  const sum = planSummary(f);
-  const setPlan = (k: string, p: Partial<TrackItem>) => patch({ plan: { ...f.plan, [k]: { ...f.plan[k], ...p } } });
-  const setCon = (k: string, p: Partial<TrackItem>) => patch({ consults: { ...f.consults, [k]: { ...f.consults[k], ...p } } });
+  const setPlan = (k: string, p: Partial<PlanPick>) => patch({ plan: { ...f.plan, [k]: { ...f.plan[k], ...p } } });
+  const setCon = (k: string, p: Partial<PlanPick>) => patch({ consults: { ...f.consults, [k]: { ...f.consults[k], ...p } } });
 
-  const row = (label: string, it: TrackItem, set: (p: Partial<TrackItem>) => void, opts: { forField?: boolean; disabled?: boolean } = {}) => (
-    <div key={label} className={cn('border-t border-slate-100', it.status === 'fail' && it.selected && 'bg-rose-50')}>
-      <div className={cn('flex items-center gap-2.5 px-3 py-2', opts.disabled && 'opacity-40')}>
-        <Box checked={it.selected} size={18} onChange={(v) => !opts.disabled && set({ selected: v })} />
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className={cn('text-[13px]', it.selected ? 'font-semibold' : 'text-slate-400')}>{label}</span>
-          {opts.forField && it.selected && <TextInput className="!h-7 !w-[170px] !text-xs" placeholder="for …" value={it.reason ?? ''} onChange={(e) => set({ reason: e.target.value })} />}
-          {it.fromHis && <DataTag kind="his" />}
-        </span>
-        {it.selected ? (
-          <>
-            <StatusSelect value={it.status} onChange={(v) => set({ status: v, fail: v === 'fail' ? it.fail ?? { what: '', where: '', why: '', followStatus: 'sent' } : it.fail })} />
-            <TextInput type="date" className="!h-8 !w-[140px] !text-xs" value={it.date} onChange={(e) => set({ date: e.target.value })} />
-            <Paperclip className={cn('h-4 w-4', it.status === 'pass' ? 'text-brand-indigo' : 'text-slate-300')} />
-          </>
-        ) : (
-          <span className="w-[300px] text-right text-xs text-slate-300">{opts.disabled ? 'ไม่เกี่ยวข้อง' : 'ไม่ได้ส่งตรวจ'}</span>
-        )}
-      </div>
-      <AnimatePresence initial={false}>
-        {it.selected && it.status === 'fail' && it.fail && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-            <div className="flex flex-col gap-2.5 px-3 pb-3 pl-10">
-              <p className="flex items-center gap-2 text-[13px] font-bold text-red-700">
-                <AlertTriangle className="h-4 w-4" /> ไม่ผ่าน → ต้องตรวจ / รักษาเพิ่มเติม
-              </p>
-              <div className="grid gap-2.5 md:grid-cols-2">
-                <Field label="ต้องตรวจ / รักษาอะไรเพิ่ม">
-                  <TextInput className="!border-red-300" value={it.fail.what} onChange={(e) => set({ fail: { ...it.fail!, what: e.target.value } })} />
-                </Field>
-                <Field label="ส่งไปที่ (แผนก / รพ.)">
-                  <TextInput className="!border-red-300" value={it.fail.where} onChange={(e) => set({ fail: { ...it.fail!, where: e.target.value } })} />
-                </Field>
-              </div>
-              <Field label="เหตุผล">
-                <TextInput className="!border-red-300" value={it.fail.why} onChange={(e) => set({ fail: { ...it.fail!, why: e.target.value } })} />
-              </Field>
-              <div className="flex items-center gap-2.5 rounded-[10px] border border-red-200 bg-white px-3 py-2">
-                <CornerDownRight className="h-4 w-4 text-red-700" />
-                <span className="flex-1 text-[13px] font-semibold">ตรวจเพิ่มเติม: {it.fail.what || '—'}</span>
-                <StatusSelect value={it.fail.followStatus} onChange={(v) => set({ fail: { ...it.fail!, followStatus: v } })} />
-              </div>
-              <p className="text-[11.5px] text-rose-800">ผลรายการเพิ่มเติม “ผ่าน” → แพทย์เปลี่ยนรายการหลักเป็น “ผ่าน”</p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+  /** 1 แถว = ติ๊กเลือกส่ง (+ เหตุผล for …) · ไม่มีสถานะผ่าน / ไม่ผ่าน */
+  const row = (label: string, it: PlanPick, set: (p: Partial<PlanPick>) => void, opts: { forField?: boolean; disabled?: boolean } = {}) => (
+    <div key={label} className={cn('flex min-h-[42px] items-center gap-2.5 border-t border-slate-100 px-3 py-2', opts.disabled && 'opacity-40')}>
+      <Box checked={it.selected} size={18} onChange={(v) => !opts.disabled && set({ selected: v })} />
+      <span className={cn('text-[13px]', it.selected ? 'font-semibold' : 'text-slate-500')}>{label}</span>
+      {opts.forField && (
+        <TextInput className="!h-8 flex-1 !text-[12.5px]" disabled={!it.selected} placeholder={it.selected ? 'for …' : ''} value={it.reason ?? ''} onChange={(e) => set({ reason: e.target.value })} />
+      )}
+      {opts.disabled && <span className="ml-auto text-xs text-slate-400">ไม่เกี่ยวข้อง</span>}
     </div>
   );
 
-  const group = (title: string, children: ReactNode) => (
+  const group = (title: string, children: ReactNode, cols = 1) => (
     <div className="overflow-hidden rounded-xl border border-slate-200">
-      <div className="flex items-center gap-2.5 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500">
-        <span className="flex-1 text-[13px] font-bold text-slate-600">{title}</span>
-        <span className="w-[124px]">สถานะ</span>
-        <span className="w-[140px]">วันที่</span>
-        <span className="w-4">ผล</span>
-      </div>
-      {children}
+      <div className="bg-slate-50 px-3 py-2 text-[13px] font-bold text-slate-600">{title}</div>
+      <div className={cn(cols === 2 && 'grid md:grid-cols-2 md:[&>*:nth-child(odd)]:border-r md:[&>*:nth-child(odd)]:border-slate-100')}>{children}</div>
     </div>
   );
 
   const female = rec.sex === 'female';
   const title = `Naresuan University Hospital Kidney Transplantation ${kind === 'donor' ? 'Donor ' : ''}Registration Form`;
-  const label = (x: string) => (x === 'Anti-A / B tier' ? 'Anti-A / B titer' : x === 'CT angiography/ MRA of cerebral arteries' ? 'CT angiography / MRA of cerebral arteries' : x);
+  const label = (x: string) => (x === 'CT angiography/ MRA of cerebral arteries' ? 'CT angiography / MRA of cerebral arteries' : x);
   const vac = (k: string) => f.vaccines[k] ?? { selected: false, detail: '' };
   const PV = 'PREVNAR13 → PNEUMOVAX 23';
   const [pv1, pv2] = (vac(PV).detail || '').split('→').map((x) => x.trim());
@@ -211,7 +146,7 @@ export function PlanForm({ rec, kind, done, onSaved, initialMode }: FormProps) {
     <FormShell
       initialMode={initialMode}
       title={kind === 'donor' ? 'รายการส่งตรวจเพิ่มเติม' : FORM_META.plan.title}
-      desc={`${kind === 'donor' ? '1.4 Evaluation ผู้บริจาค' : '1.5 Evaluation'} · Summary & plan · รายการที่เลือกจะถูกติดตามผล “ผ่าน / ไม่ผ่าน” รายข้อ`}
+      desc={`${kind === 'donor' ? '1.4 Evaluation ผู้บริจาค' : '1.5 Evaluation'} · Summary & plan · ติ๊กรายการส่งตรวจ / ส่ง consult แล้วปริ้น`}
       icon={ClipboardCheck}
       gradient={['#f59e0b', '#d97706']}
       patient={rec}
@@ -221,7 +156,7 @@ export function PlanForm({ rec, kind, done, onSaved, initialMode }: FormProps) {
       onSave={save}
       savedInfo={info}
       fileName={`${FORM_META.plan.fileName}-${rec.hn}`}
-      previewNote="Preview แสดงเหมือนฟอร์มกระดาษ (รายการที่สั่งตรวจ) — สถานะผ่าน/ไม่ผ่านอยู่ในโหมดกรอกข้อมูล"
+      previewNote="Preview แสดงเหมือนฟอร์มกระดาษ — ปริ้น / Export จากปุ่มด้านบน"
     >
       <FSection title="Summary">
         <div className="flex items-center gap-2.5 text-[13px]">
@@ -233,33 +168,15 @@ export function PlanForm({ rec, kind, done, onSaved, initialMode }: FormProps) {
         </Field>
       </FSection>
 
-      <FSection title="ติดตามผลรายการตรวจ">
-        <div className="flex flex-wrap items-center gap-3.5 rounded-xl bg-slate-50 p-3">
-          <div className="min-w-[220px] flex-1">
-            <p className="text-sm font-bold">
-              ผ่านแล้ว {sum.pass} จาก {sum.total} รายการ
-            </p>
-            <div className="mt-1.5 flex h-2 overflow-hidden rounded bg-slate-200">
-              {[
-                [sum.pass, '#16a34a'],
-                [sum.waiting, '#eab308'],
-                [sum.fail, '#ef4444'],
-              ].map(([n, c], i) => (
-                <motion.span key={i} className="h-full" style={{ background: c as string }} animate={{ width: sum.total ? `${((n as number) / sum.total) * 100}%` : '0%' }} transition={{ duration: 0.4 }} />
-              ))}
-            </div>
-          </div>
-          <Badge label={`ผ่าน ${sum.pass}`} tone={TONES.green} dot />
-          <Badge label={`รอผล / ส่งแล้ว ${sum.waiting}`} tone={TONES.amber} dot />
-          <Badge label={`ไม่ผ่าน ${sum.fail}`} tone={TONES.red} dot />
-        </div>
-        <p className={cn('flex items-center gap-2 rounded-[10px] border px-3 py-2.5 text-[12.5px]', sum.total > 0 && sum.pass === sum.total ? 'border-green-300 bg-green-50 font-semibold text-green-800' : 'border-green-200 bg-green-50/60 text-green-800')}>
-          <Check className="h-4 w-4" />
-          เมื่อทุกรายการที่เลือก = “ผ่าน” และฟอร์ม {kind === 'donor' ? '1.1–1.3' : '1.1–1.4'} กรอกครบ → {kind === 'donor' ? 'ผู้บริจาค' : 'ผู้ป่วย'}ย้ายไปสถานะ “ตรวจผ่าน” (กรอบเขียว) อัตโนมัติ
+      <FSection title="รายการส่งตรวจ / ส่ง consult">
+        <p className="flex items-center gap-2 rounded-[10px] border border-blue-200 bg-blue-50 px-3 py-2.5 text-[12.5px] text-blue-800">
+          <Info className="h-4 w-4 shrink-0" />
+          ติ๊กรายการที่{kind === 'donor' ? 'ผู้บริจาค' : 'ผู้ป่วย'}รายนี้ต้องส่งตรวจ / ส่ง consult แล้วบันทึกและปริ้น · ผล ผ่าน / ไม่ผ่าน แพทย์ตัดสินใน Pre-KT checklist
         </p>
         {group(
           'Plan for evaluation',
-          PLAN_ITEMS.flat().map((k) => row(k, f.plan[k], (p) => setPlan(k, p), { disabled: k === 'Mammography' && !female })),
+          PLAN_ITEMS.flat().map((k) => row(label(k), f.plan[k], (p) => setPlan(k, p), { disabled: k === 'Mammography' && !female })),
+          2,
         )}
         {group(
           'Consultations',
