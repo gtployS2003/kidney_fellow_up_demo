@@ -73,6 +73,10 @@ export function removeManual(id: string) {
 export function peopleForPicker() {
   return people;
 }
+/** ผู้ป่วยที่จบ evaluation แล้ว = สถานะ “รอ MRB” — เข้า MRB ได้ */
+export function mrbCandidates() {
+  return people.filter((p) => p.status === 'mrb').map(({ kind, id, name, hn, stage }) => ({ kind, id, name, hn, stage }));
+}
 
 // ---------- ผลแล็บ (ตัวอย่าง) — ตารางล่าสุดคำนวณจากข้อมูลย้อนหลังใน mocks/labs ----------
 export function labFor(kind: PersonKind, id: string, date?: string): LabResultDto {

@@ -1,9 +1,6 @@
-import type { AppointmentCreateDto, AppointmentDto, DoseLogDayDto, DrugLevelDto, LabHistoryDto, LabResultDto, PersonKind } from '@/types';
-import { addManual, appointmentsInRange, labFor, peopleForPicker, removeManual, updateManual } from '@/mocks/appointments';
+import type { AppointmentCreateDto, AppointmentDto, DoseLogDayDto, DrugLevelDto, LabHistoryDto, LabResultDto, MrbCandidateDto, PersonKind } from '@/types';
+import { addManual, appointmentsInRange, labFor, mrbCandidates, removeManual, updateManual } from '@/mocks/appointments';
 import { doseLogFor, drugLevelFor, labHistoryFor } from '@/mocks/labs';
-import { STATUS_META } from '@/lib/status';
-import { recipientsDb } from '@/mocks/recipients';
-import { donorsDb } from '@/mocks/donors';
 import { USE_MOCK, http, imedDelay, mockDelay, toQuery } from './client';
 
 /** module “Appointments” ฝั่ง backend: /api/appointments (นัด KT clinic จาก iMed + นัดที่สร้างในระบบ) */
@@ -20,16 +17,11 @@ export const appointmentApi = {
 
   async create(dto: AppointmentCreateDto): Promise<AppointmentDto> {
     if (!USE_MOCK) return http('/appointments', { method: 'POST', body: JSON.stringify(dto) });
-    const p = dto.personKind === 'recipient' ? recipientsDb.find((r) => r.id === dto.personId) : donorsDb.find((d) => d.id === dto.personId);
     const a: AppointmentDto = {
       id: `m-${Date.now()}`,
       date: dto.date,
       time: dto.time,
-      personKind: dto.personKind,
-      personId: dto.personId,
-      name: p ? `${p.prefix}${p.firstName} ${p.lastName}` : '—',
-      hn: p?.hn ?? '',
-      stage: p ? STATUS_META[p.status].label : '',
+      stage: 'MRB',
       type: dto.type,
       room: dto.room,
       doctor: dto.doctor,
@@ -53,10 +45,10 @@ export const appointmentApi = {
     return mockDelay(undefined, 300);
   },
 
-  /** ผู้ป่วยที่ลงทะเบียนแล้ว (ผู้รับ + ผู้บริจาคมีชีวิต) สำหรับช่องค้นหาตอนสร้างนัด */
-  async people(): Promise<ReturnType<typeof peopleForPicker>> {
-    if (!USE_MOCK) return http('/appointments/people');
-    return mockDelay(peopleForPicker(), 150);
+  /** ผู้ป่วยที่เข้า MRB ได้ (จบ evaluation แล้ว) — แสดงในนัด MRB */
+  async mrbCandidates(): Promise<MrbCandidateDto[]> {
+    if (!USE_MOCK) return http('/appointments/mrb-candidates');
+    return mockDelay(mrbCandidates(), 150);
   },
 };
 

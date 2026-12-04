@@ -12,17 +12,18 @@ interface Props {
   desc: string;
   icon: LucideIcon;
   gradient?: [string, string];
-  patient: Pick<PersonRef, 'prefix' | 'firstName' | 'lastName' | 'hn' | 'age' | 'bloodGroup'>;
+  /** ไม่ใส่ = ไม่แสดงแถบผู้ป่วย (เช่น OPD card ที่แสดงข้อมูลผู้ป่วยในฟอร์มเองแล้ว) */
+  patient?: Pick<PersonRef, 'prefix' | 'firstName' | 'lastName' | 'hn' | 'age' | 'bloodGroup'>;
   dateLabel?: string;
   date: string;
   onDate?: (v: string) => void;
-  /** หน้าตาเหมือนกระดาษ (A4) */
-  preview: ReactNode;
+  /** หน้าตาเหมือนกระดาษ (A4) — ไม่ใส่ = ไม่มีปุ่ม กรอกข้อมูล/Preview และ Export (กรอก/ดูบนหน้าจออย่างเดียว) */
+  preview?: ReactNode;
   /** ฟอร์มกรอกข้อมูล */
   children: ReactNode;
   onSave?: (draft: boolean) => Promise<void> | void;
   savedInfo?: string;
-  fileName: string;
+  fileName?: string;
   /** แสดงหมายเหตุใต้ Preview */
   previewNote?: string;
   initialMode?: 'edit' | 'preview';
@@ -68,13 +69,18 @@ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f
           <p className="text-[17px] font-bold text-indigo-800">{title}</p>
           <p className="text-[12.5px] text-slate-600">{desc}</p>
         </div>
-        <ModeToggle id={title} mode={mode} onChange={setMode} editLabel={readOnly ? 'ดูข้อมูล' : 'กรอกข้อมูล'} editIcon={readOnly ? FileText : Pencil} />
-        <ExportMenu fileName={fileName} title={title} />
+        {preview && (
+          <>
+            <ModeToggle id={title} mode={mode} onChange={setMode} editLabel={readOnly ? 'ดูข้อมูล' : 'กรอกข้อมูล'} editIcon={readOnly ? FileText : Pencil} />
+            <ExportMenu fileName={fileName ?? title} title={title} />
+          </>
+        )}
       </div>
 
       {notice}
 
       {/* แถบผู้ป่วย (ดึงจากการลงทะเบียน) */}
+      {patient && (
       <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-blue-200 bg-white px-4 py-3">
         {[
           ['ชื่อ-นามสกุล', fullName(patient)],
@@ -96,9 +102,10 @@ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f
           {readOnly || !onDate ? <span className="text-sm font-semibold">{thaiDate(date)}</span> : <TextInput type="date" className="!h-9 w-[170px]" value={date} onChange={(e) => onDate(e.target.value)} />}
         </label>
       </div>
+      )}
 
       <>
-        {mode === 'edit' ? (
+        {mode === 'edit' || !preview ? (
           <motion.div key="edit" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }} className="flex flex-col gap-4">
             {children}
             {!readOnly && (
@@ -120,7 +127,7 @@ export function FormShell({ title, desc, icon: Icon, gradient = ['#6366f1', '#4f
       </>
 
       {/* สำเนาสำหรับพิมพ์ / Export (อยู่นอก #root — แสดงเฉพาะตอนพิมพ์) */}
-      <PrintArea>{preview}</PrintArea>
+      {preview && <PrintArea>{preview}</PrintArea>}
 
       <AnimatePresence>
         {toast && (

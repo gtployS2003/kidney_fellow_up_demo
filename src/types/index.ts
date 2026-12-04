@@ -389,10 +389,11 @@ export interface AppointmentDto {
   id: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
-  personKind: PersonKind;
-  personId: string;
-  name: string;
-  hn: string;
+  /** ไม่มี = นัด MRB (ประชุม ไม่ผูกกับผู้ป่วยรายคน) */
+  personKind?: PersonKind;
+  personId?: string;
+  name?: string;
+  hn?: string;
   stage: string;
   type: string;
   room: string;
@@ -402,16 +403,22 @@ export interface AppointmentDto {
   source: 'imed' | 'manual';
   note?: string;
 }
+/** สร้างนัดในระบบได้เฉพาะนัด MRB (ไม่ระบุผู้ป่วย) */
 export interface AppointmentCreateDto {
-  personKind: PersonKind;
-  personId: string;
   date: string;
   time: string;
   type: string;
   room: string;
   doctor: string;
   note: string;
-  notifyLine: boolean;
+}
+/** ผู้ป่วยที่เข้า MRB ได้ = จบ evaluation แล้ว (สถานะ รอ MRB) */
+export interface MrbCandidateDto {
+  kind: PersonKind;
+  id: string;
+  name: string;
+  hn: string;
+  stage: string;
 }
 
 // ===== ผลตรวจ Lab (จาก iMed) =====

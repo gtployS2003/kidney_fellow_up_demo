@@ -2,13 +2,13 @@ import { ErrorState } from '@/components/brand/BuddyStates';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Database, FlaskConical, Info, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
-import type { AppointmentDto, PersonKind } from '@/types';
+import { ChevronLeft, ChevronRight, Database, FlaskConical, Info, Pencil, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
+import type { AppointmentDto, MrbCandidateDto, PersonKind } from '@/types';
 import { useCrumbs } from '@/components/layout/crumbs';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge, TONES } from '@/components/ui/Badge';
-import { Checkbox, DataTag, Field, Select, TextInput, Textarea } from '@/components/ui/Form';
+import { DataTag, Field, Select, TextInput, Textarea } from '@/components/ui/Form';
 import { Modal } from '@/components/ui/Modal';
 import { ImedLoading } from '@/components/ui/ImedLoading';
 import { useAsync } from '@/hooks/useAsync';
@@ -53,8 +53,10 @@ export default function AppointmentCalendar() {
 
   const { data, loading, error, reload } = useAsync(() => appointmentApi.range(grid[0], grid[grid.length - 1]), [grid[0]]);
   const all = data ?? [];
-  const stages = [...new Set(all.map((a) => a.stage))];
-  const rows = all.filter((a) => (kind === 'all' || a.personKind === kind) && (stage === 'all' || a.stage === stage));
+  const stages = [...new Set(all.filter((a) => a.personId).map((a) => a.stage))];
+  /** นัด MRB (ไม่ผูกผู้ป่วย) แสดงเสมอ */
+  const rows = all.filter((a) => !a.personId || ((kind === 'all' || a.personKind === kind) && (stage === 'all' || a.stage === stage)));
+  const candidates = useAsync(() => appointmentApi.mrbCandidates(), []);
   const byDay = useMemo(() => {
     const m = new Map<string, AppointmentDto[]>();
     rows.forEach((a) => m.set(a.date, [...(m.get(a.date) ?? []), a]));
@@ -72,7 +74,8 @@ export default function AppointmentCalendar() {
     setCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   };
   const selDate = new Date(sel);
-  const counts = { ok: dayRows.filter((a) => a.resultStatus === 'ok').length, wait: dayRows.filter((a) => a.resultStatus === 'wait').length, none: dayRows.filter((a) => a.resultStatus === 'none').length };
+  const pRows = dayRows.filter((a) => a.personId);
+  const counts = { ok: pRows.filter((a) => a.resultStatus === 'ok').length, wait: pRows.filter((a) => a.resultStatus === 'wait').length, none: pRows.filter((a) => a.resultStatus === 'none').length };
 
   return (
     <>
@@ -89,7 +92,7 @@ export default function AppointmentCalendar() {
               sync iMed
             </Button>
             <Button icon={Plus} onClick={() => setModal({ open: true })}>
-              สร้างนัดหมายใหม่
+              สร้างนัด MRB
             </Button>
           </>
         }
@@ -134,7 +137,7 @@ export default function AppointmentCalendar() {
             {[
               ['#2563eb', 'ผู้รับ (R)'],
               ['#0f766e', 'ผู้บริจาค (D)'],
-              ['#7c3aed', 'นัดที่สร้างในระบบ'],
+              ['#eab308', 'นัด MRB (สร้างในระบบ)'],
             ].map(([c, l]) => (
               <span key={l} className="flex items-center gap-1.5 text-xs text-slate-500">
                 <span className="h-2 w-2 rounded-full" style={{ background: c }} /> {l}
@@ -183,11 +186,11 @@ export default function AppointmentCalendar() {
                       {!other && hol && <span className="relative text-[10.5px] leading-tight text-red-600">{hol}</span>}
                       {list.length > 0 && (
                         <>
-                          <span className="relative text-[13px] font-bold">{list.length} นัด</span>
+                          {r + dn > 0 && <span className="relative text-[13px] font-bold">{r + dn} นัด</span>}
                           <span className="relative flex flex-wrap gap-1">
                             {r > 0 && <Chip c="bg-blue-100 text-blue-700">R {r}</Chip>}
                             {dn > 0 && <Chip c="bg-teal-100 text-teal-700">D {dn}</Chip>}
-                            {m > 0 && <Chip c="bg-violet-100 text-violet-700">เพิ่ม {m}</Chip>}
+                            {m > 0 && <Chip c="bg-yellow-100 text-yellow-800">MRB</Chip>}
                           </span>
                         </>
                       )}
@@ -205,9 +208,9 @@ export default function AppointmentCalendar() {
             <p className="text-[17px] font-bold">
               {TH_DAYS[selDate.getDay()]} {selDate.getDate()} {TH_MONTHS[selDate.getMonth()]} {selDate.getFullYear() + 543}
             </p>
-            <p className="text-[12.5px] text-slate-500">{holidayOf(sel) ? `วันหยุด · ${holidayOf(sel)}` : `นัดทั้งหมด ${dayRows.length} ราย`}</p>
+            <p className="text-[12.5px] text-slate-500">{holidayOf(sel) ? `วันหยุด · ${holidayOf(sel)}` : `นัดผู้ป่วย ${pRows.length} ราย${dayRows.length > pRows.length ? ' · มีMRB' : ''}`}</p>
           </div>
-          {dayRows.length > 0 && (
+          {pRows.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               <Badge label={`ผลออกแล้ว ${counts.ok}`} tone={TONES.green} dot />
               <Badge label={`รอผล ${counts.wait}`} tone={TONES.amber} dot />
@@ -217,7 +220,10 @@ export default function AppointmentCalendar() {
           <div className="flex max-h-[calc(100vh-280px)] flex-col gap-2 overflow-y-auto pr-1">
             {loading && <ImedLoading what="นัดหมาย" className="min-h-[200px] border-0 p-4" />}
             <AnimatePresence mode="popLayout">
-              {dayRows.map((a, i) => (
+              {dayRows.map((a, i) =>
+                !a.personId ? (
+                  <MrbCard key={a.id} a={a} i={i} people={candidates.data ?? []} onEdit={() => setModal({ open: true, edit: a })} onRemove={async () => { await appointmentApi.remove(a.id); reload(); }} />
+                ) : (
                 <motion.div
                   layout
                   key={a.id}
@@ -265,17 +271,19 @@ export default function AppointmentCalendar() {
                     </div>
                   </div>
                 </motion.div>
-              ))}
+                ),
+              )}
             </AnimatePresence>
             {!loading && dayRows.length === 0 && <p className="py-8 text-center text-sm text-slate-400">ไม่มีนัดในวันนี้</p>}
           </div>
           <p className="flex items-center gap-1.5 text-[11.5px] text-slate-500">
-            <Info className="h-3.5 w-3.5" /> นัดจาก iMed แก้ไขไม่ได้ · นัดที่สร้างในระบบ (สีม่วง) แก้ไข/ลบได้
+            <Info className="h-3.5 w-3.5" /> นัดจาก iMed แก้ไขไม่ได้ · นัด MRB (สีเหลือง) แก้ไข/ลบได้
           </p>
         </div>
       </div>
 
       <AppointmentModal
+        people={candidates.data ?? []}
         open={modal.open}
         edit={modal.edit}
         defaultDate={sel}
@@ -304,41 +312,76 @@ function Chip({ c, children }: { c: string; children: ReactNode }) {
   return <span className={cn('rounded-[5px] px-1.5 py-px text-[10.5px] font-semibold', c)}>{children}</span>;
 }
 
-const TYPES = ['ติดตาม OPD', 'Pre-KT evaluation', 'ตรวจเพิ่มเติม (crossmatch)', 'เจาะเลือดส่ง serum', 'อื่นๆ'];
+/** สร้างนัดในระบบได้เฉพาะนัด MRB (นัดอื่นดึงจาก iMed) */
+const MRB = 'MRB';
 
-function AppointmentModal({ open, edit, defaultDate, onClose, onSaved }: { open: boolean; edit?: AppointmentDto; defaultDate: string; onClose: () => void; onSaved: (a: AppointmentDto) => void }) {
-  const people = useAsync(() => appointmentApi.people(), []);
-  const [q, setQ] = useState('');
-  const [person, setPerson] = useState<{ kind: PersonKind; id: string; name: string; hn: string } | null>(null);
+/** รายชื่อผู้ป่วยที่จบ evaluation แล้ว (เข้า MRB ได้) */
+function Candidates({ people, max }: { people: MrbCandidateDto[]; max?: number }) {
+  if (!people.length) return <p className="text-[12px] text-slate-400">ยังไม่มีผู้ป่วยที่จบ evaluation</p>;
+  const shown = max ? people.slice(0, max) : people;
+  return (
+    <div className="flex flex-col gap-1">
+      {shown.map((p) => (
+        <span key={`${p.kind}-${p.id}`} className="flex items-center gap-1.5 text-[12px]">
+          <span className={cn('rounded px-1.5 text-[10px] font-bold', p.kind === 'recipient' ? 'bg-blue-100 text-blue-700' : 'bg-teal-100 text-teal-700')}>{p.kind === 'recipient' ? 'R' : 'D'}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{p.name}</span>
+          <span className="text-[11px] text-slate-400">HN {p.hn} · {p.stage}</span>
+        </span>
+      ))}
+      {max && people.length > max && <span className="text-[11px] text-slate-400">และอีก {people.length - max} ราย</span>}
+    </div>
+  );
+}
+
+/** การ์ดนัด MRB ในรายการของวัน */
+function MrbCard({ a, i, people, onEdit, onRemove }: { a: AppointmentDto; i: number; people: MrbCandidateDto[]; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <motion.div layout initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0, transition: { delay: i * 0.03 } }} exit={{ opacity: 0 }} className="flex gap-2.5 rounded-xl border border-yellow-300 bg-yellow-50 p-2.5">
+      <div className="flex w-11 flex-col gap-1">
+        <span className="text-[13px] font-bold">{a.time}</span>
+        <span className="w-fit rounded bg-yellow-200 px-1.5 text-[10.5px] font-bold text-yellow-900">MRB</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="flex-1 truncate text-[13.5px] font-semibold">MRB</span>
+          <button type="button" onClick={onEdit} className="rounded p-1 text-yellow-800 hover:bg-yellow-100" aria-label="แก้ไข">
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={onRemove} className="rounded p-1 text-red-500 hover:bg-red-50" aria-label="ลบ">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        <p className="text-[11.5px] text-slate-500">{[a.room, a.doctor].filter(Boolean).join(' · ')}</p>
+        {a.note && <p className="text-[11.5px] text-yellow-800">{a.note}</p>}
+        <div className="mt-1.5 rounded-lg bg-white/70 px-2 py-1.5">
+          <p className="mb-1 text-[11px] font-semibold text-slate-500">ผู้ป่วยที่จบ evaluation · {people.length} ราย</p>
+          <Candidates people={people} max={4} />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function AppointmentModal({ open, edit, defaultDate, people, onClose, onSaved }: { open: boolean; edit?: AppointmentDto; defaultDate: string; people: MrbCandidateDto[]; onClose: () => void; onSaved: (a: AppointmentDto) => void }) {
   const [date, setDate] = useState(defaultDate);
-  const [time, setTime] = useState('09:00');
-  const [type, setType] = useState(TYPES[0]);
+  const [time, setTime] = useState('13:00');
   const [room, setRoom] = useState('');
   const [doctor, setDoctor] = useState('นพ.สมเกียรติ วงศ์ไทย');
   const [note, setNote] = useState('');
-  const [notify, setNotify] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setQ('');
-    setPerson(edit ? { kind: edit.personKind, id: edit.personId, name: edit.name, hn: edit.hn } : null);
     setDate(edit?.date ?? defaultDate);
-    setTime(edit?.time ?? '09:00');
-    setType(edit?.type ?? TYPES[0]);
+    setTime(edit?.time ?? '13:00');
     setRoom(edit?.room ?? '');
     setDoctor(edit?.doctor ?? 'นพ.สมเกียรติ วงศ์ไทย');
     setNote(edit?.note ?? '');
   }, [open, edit, defaultDate]);
 
-  const matches = q.trim().length >= 1 ? (people.data ?? []).filter((p) => `${p.name} ${p.hn}`.includes(q.trim())).slice(0, 6) : [];
-
   async function save() {
-    if (!person) return;
     setSaving(true);
-    const a = edit
-      ? await appointmentApi.update({ ...edit, date, time, type, room, doctor, note })
-      : await appointmentApi.create({ personKind: person.kind, personId: person.id, date, time, type, room, doctor, note, notifyLine: notify });
+    const a = edit ? await appointmentApi.update({ ...edit, date, time, room, doctor, note }) : await appointmentApi.create({ date, time, type: MRB, room, doctor, note });
     setSaving(false);
     onSaved(a);
   }
@@ -347,42 +390,9 @@ function AppointmentModal({ open, edit, defaultDate, onClose, onSaved }: { open:
     <Modal open={open} onClose={onClose} width={560}>
       <div className="flex flex-col gap-4">
         <div>
-          <p className="text-lg font-bold">{edit ? 'แก้ไขนัดหมาย' : 'สร้างนัดหมายใหม่'}</p>
-          <p className="text-[12.5px] text-slate-500">สำหรับนัดนอกเหนือจากที่ดึงจาก iMed</p>
+          <p className="text-lg font-bold">{edit ? 'แก้ไขนัด MRB' : 'สร้างนัด MRB'}</p>
+          <p className="text-[12.5px] text-slate-500">นัดMRB (ไม่ต้องเลือกผู้ป่วย) · นัดอื่นดึงจาก iMed</p>
         </div>
-        <Field label="ผู้ป่วย" required hint="(เฉพาะผู้ที่ลงทะเบียนในระบบ)">
-          {person ? (
-            <div className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2">
-              <span className={cn('rounded px-1.5 text-[10.5px] font-bold', person.kind === 'recipient' ? 'bg-blue-100 text-blue-700' : 'bg-teal-100 text-teal-700')}>{person.kind === 'recipient' ? 'R' : 'D'}</span>
-              <span className="flex-1 text-sm font-semibold">
-                {person.name} · HN {person.hn}
-              </span>
-              {!edit && (
-                <button type="button" onClick={() => setPerson(null)} className="text-xs font-semibold text-primary">
-                  เปลี่ยน
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="relative">
-              <label className="flex h-[42px] items-center gap-2 rounded-lg border border-slate-300 px-3">
-                <Search className="h-4 w-4 text-slate-400" />
-                <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ / HN" className="w-full bg-transparent text-sm outline-none" />
-              </label>
-              {matches.length > 0 && (
-                <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-pop">
-                  {matches.map((p) => (
-                    <button key={p.id} type="button" onClick={() => setPerson(p)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50">
-                      <span className={cn('rounded px-1.5 text-[10.5px] font-bold', p.kind === 'recipient' ? 'bg-blue-100 text-blue-700' : 'bg-teal-100 text-teal-700')}>{p.kind === 'recipient' ? 'R' : 'D'}</span>
-                      <span className="flex-1">{p.name}</span>
-                      <span className="text-xs text-slate-400">HN {p.hn}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="วันที่" required>
             <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -390,42 +400,37 @@ function AppointmentModal({ open, edit, defaultDate, onClose, onSaved }: { open:
           <Field label="เวลา" required>
             <TextInput type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </Field>
-          <Field label="ประเภทนัด" required>
-            <Select value={type} onChange={(e) => setType(e.target.value)}>
-              {TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
+          <Field label="สถานที่ / ห้อง">
+            <TextInput value={room} onChange={(e) => setRoom(e.target.value)} placeholder="เช่น ห้องMRB" />
+          </Field>
+          <Field label="ประธาน / ผู้รับผิดชอบ">
+            <Select value={doctor} onChange={(e) => setDoctor(e.target.value)}>
+              <option>นพ.สมเกียรติ วงศ์ไทย</option>
+              <option>พญ.อรุณี ใจดี</option>
+              <option>พย.วิภา สุขใจ</option>
             </Select>
           </Field>
-          <Field label="สถานที่ / ห้อง">
-            <TextInput value={room} onChange={(e) => setRoom(e.target.value)} placeholder="เช่น ห้อง Lab" />
-          </Field>
         </div>
-        <Field label="แพทย์ / ผู้รับผิดชอบ">
-          <Select value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-            <option>นพ.สมเกียรติ วงศ์ไทย</option>
-            <option>พญ.อรุณี ใจดี</option>
-            <option>พย.วิภา สุขใจ</option>
-          </Select>
-        </Field>
         <Field label="หมายเหตุ">
           <Textarea className="!min-h-[64px]" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        {!edit && (
-          <div className="flex items-center gap-2">
-            <Checkbox checked={notify} onChange={setNotify} label="แจ้งเตือนผู้ป่วยผ่าน LINE" />
-            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800">? รอถามหน้างาน</span>
+        <div className="rounded-xl border border-slate-200 p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold text-slate-700">
+            <Users className="h-3.5 w-3.5" /> ผู้ป่วยที่เข้า MRB ได้ (จบ evaluation แล้ว) · {people.length} ราย
+          </p>
+          <div className="max-h-[160px] overflow-y-auto pr-1">
+            <Candidates people={people} />
           </div>
-        )}
+        </div>
         <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-          <Database className="h-3.5 w-3.5" /> นัดนี้บันทึกในระบบ KT เท่านั้น (ไม่ส่งเข้า iMed) — รอถามหน้างาน
+          <Database className="h-3.5 w-3.5" /> นัดนี้บันทึกในระบบ KT เท่านั้น (ไม่ส่งเข้า iMed)
         </p>
         <div className="flex justify-end gap-2.5">
           <Button variant="secondary" onClick={onClose}>
             ยกเลิก
           </Button>
-          <Button icon={Plus} disabled={!person || !date || !time || saving} onClick={save}>
-            {saving ? 'กำลังบันทึก…' : edit ? 'บันทึกการแก้ไข' : 'บันทึกนัดหมาย'}
+          <Button icon={Plus} disabled={!date || !time || saving} onClick={save}>
+            {saving ? 'กำลังบันทึก…' : edit ? 'บันทึกการแก้ไข' : 'บันทึกนัด MRB'}
           </Button>
         </div>
       </div>

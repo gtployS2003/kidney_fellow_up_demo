@@ -11,12 +11,13 @@ export interface OpdLabGroup {
   date?: string;
   rows: OpdLabRow[];
 }
-/** รายการใน Summary — มีรหัส ICD10 + รายละเอียดที่แพทย์พิมพ์เพิ่ม (detail ว่าง = ไม่มี) */
+/** รายการใน Summary — ชื่อ + รายละเอียดที่แพทย์พิมพ์เพิ่ม (detail ว่าง = ไม่มี) */
 export interface OpdDx {
   name: string;
-  icd: string;
   detail: string;
 }
+/** ค่าแล็บที่สั่งแล้วแต่ผลยังไม่ออก (iMed ส่งสถานะมา) · ค่าว่าง = ไม่ได้ตรวจ */
+export const LAB_PENDING = 'รอผล';
 /**
  * OPD card KT 1 ครั้ง (1 VN) — เรียงตามแบบฟอร์ม OPD card Kidney Transplantation (Nephro)
  * ข้อมูลส่วนนี้มาจาก iMed (ดูอย่างเดียว) · ส่วนที่กรอกในระบบ KT อยู่ที่ OpdNote (opdNoteApi)
@@ -54,7 +55,7 @@ export interface OpdCardVisit {
     cmv: string;
   };
   vitals: { bt: string; pr: string; bp: string; rr: string; ht: string; bw: string };
-  /** Lab Cr, eGFR ย้อนหลัง พร้อมวันที่ (ใหม่ → เก่า) */
+  /** Lab Cr, eGFR ย้อนหลัง 6 เดือน พร้อมวันที่ (ใหม่ → เก่า) · ผลออกไม่พร้อมกันได้: '' = ไม่มีผล · LAB_PENDING = รอผล */
   crHistory: { date: string; cr: string; egfr: string }[];
   pe: { edema: string; tremor: boolean; oralUlcer: boolean; text: string };
   pharm: string;
@@ -67,7 +68,7 @@ export interface OpdCardVisit {
   urine24: { volume: string; totalCr: string; totalUrea: string; totalProtein: string; urineNa: string };
   urine: { spgr: string; ph: string; protein: string; sugar: string; wbc: string; rbc: string; uProt: string; uCr: string; uMalb: string };
   otherLab: string[];
-  meds: { immuno: [string, string][]; support: [string, string][]; other: string[]; review: { drug: string; by: string }[] };
+  meds: { immuno: [string, string][]; support: [string, string][]; other: string[]; /** ยาจากแพทย์ท่านอื่น 3 เดือนก่อนวันตรวจ (ไม่รวมคลินิก KT) */ review: { date: string; clinic: string; drug: string }[] };
   summary: { graft: 'Stable' | 'Deteriorated' | 'Improved graft function'; items: OpdDx[] };
   last: { biopsy: { date: string; result: string }; usg: { type: string; date: string; result: string }; ct: { type: string; date: string; result: string }; dsa: string };
   followUp: string;
@@ -96,7 +97,6 @@ export interface ImedComplication {
 
 /** 2026-08-23 → 23 Aug 2026 (รูปแบบที่แพทย์เขียนในฟอร์มเดิม) */
 const enDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-const thMonth = (iso: string) => new Date(iso).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
 const addDays = (iso: string, n: number) => {
   const d = new Date(iso);
   d.setDate(d.getDate() + n);
@@ -115,7 +115,15 @@ function sampleCard(p: PersonRef): OpdCardDto {
   const visits = offsets.map((o, i): OpdCardVisit => {
     const date = addDays(kt, o);
     const last = i === offsets.length - 1;
-    const crH = offsets.slice(0, i + 1).map((x, j) => ({ date: addDays(kt, x), cr: cr[j], egfr: egfr[j] }));
+    /** หลังผ่าตัดเจาะ Cr ถี่ก่อนมาตรวจ OPD ครั้งแรก · บางวันมีแต่ Cr (eGFR ออกไม่พร้อมกัน) */
+    const early = [
+      { date: addDays(kt, 1), cr: '4.8', egfr: '12' },
+      { date: addDays(kt, 3), cr: '2.6', egfr: '' },
+      { date: addDays(kt, 5), cr: '1.9', egfr: '38' },
+      { date: addDays(kt, 8), cr: '1.5', egfr: '50' },
+      { date: addDays(kt, 11), cr: '', egfr: '54' },
+    ];
+    const crH = [...early, ...offsets.slice(0, i + 1).map((x, j) => ({ date: addDays(kt, x), cr: cr[j], egfr: egfr[j] }))];
     return {
       vn: `${1000 + i}/${String(64 + i * 17).padStart(6, '0')}`,
       date,
@@ -159,20 +167,29 @@ function sampleCard(p: PersonRef): OpdCardDto {
         immuno: [['Tacrolimus', last ? '(1) 3.5-0-3.5 mg' : '(1) 3-0-3 mg'], ['Ciclosporin', ''], ['Sirolimus', ''], ['Everolimus', ''], ['MMF/MPF', 'MMF (250) 3-0-3'], ['Azathioprine', ''], ['Prednisolone', i < 2 ? '(5) 4 tab OD' : '(5) 2 tab OD'], ['Bactrim (400/80)', '1 tab OD'], ['Acyclovir (200)', '1 tab BID']],
         support: [['Lasix', '(40) 1 tab OD'], ['Sodamint', '(300) 2 tab TID'], ['CaCO₃', '(1,000) 1 tab TID'], ['Vit D2 (20,000 iu)', '1 cap/wk'], ['Statin', 'Atorvastatin (40) ½ tab hs'], ['PPI', 'Omeprazole (20) 1 cap OD'], ['ESA', '']],
         other: ['Chelated Mg 1 tab BID'],
-        review: [{ drug: 'Amlodipine (10) 1 tab OD', by: 'อายุรกรรมหัวใจ · ' + thMonth(addDays(date, -60)) }, { drug: 'Metformin (500) 1 tab BID', by: 'อายุรกรรมต่อมไร้ท่อ · ' + thMonth(addDays(date, -80)) }],
+        review: [
+          { date: addDays(date, -12), clinic: 'อายุรกรรมหัวใจ', drug: 'Amlodipine (10) 1 tab OD' },
+          { date: addDays(date, -12), clinic: 'อายุรกรรมหัวใจ', drug: 'Aspirin (81) 1 tab OD pc' },
+          { date: addDays(date, -27), clinic: 'จักษุ', drug: 'Artificial tears 1 drop qid' },
+          { date: addDays(date, -55), clinic: 'อายุรกรรมต่อมไร้ท่อ', drug: 'Metformin (500) 1 tab BID' },
+          { date: addDays(date, -55), clinic: 'อายุรกรรมต่อมไร้ท่อ', drug: 'Calcium + Vit D 1 tab OD' },
+          { date: addDays(date, -70), clinic: 'ผิวหนัง', drug: 'Clobetasol cream ทาบาง bid' },
+          { date: addDays(date, -70), clinic: 'ผิวหนัง', drug: 'Cetirizine (10) 1 tab hs' },
+          { date: addDays(date, -84), clinic: 'ER', drug: 'Ondansetron (4) 1 tab prn' },
+        ].filter((r) => r.date >= addDays(date, -90)),
       },
       summary: {
         graft: i === 0 ? 'Improved graft function' : 'Stable',
         items: [
-          { name: 'History TCMR', icd: 'N165', detail: '' },
-          { name: 'History ABMR', icd: 'T861', detail: '' },
-          { name: 'CNI toxicity', icd: 'T451', detail: '' },
-          { name: 'CMV DNAemia', icd: 'B258', detail: last ? 'CMV VL 2,000 IU/mL · ติดตาม' : '' },
-          { name: 'PyV BK viremia/BKVAN', icd: 'N159 + B978', detail: '' },
-          { name: 'Surgical complication TRAS', icd: 'I150', detail: '' },
-          { name: 'PTDM', icd: 'E136', detail: '' },
-          { name: 'Malignancy', icd: '', detail: '' },
-          { name: 'DM/HT/DLP', icd: 'E119 / I10 / E789', detail: 'HT, DLP' },
+          { name: 'History TCMR', detail: '' },
+          { name: 'History ABMR', detail: '' },
+          { name: 'CNI toxicity', detail: '' },
+          { name: 'CMV DNAemia', detail: last ? 'CMV VL 2,000 IU/mL · ติดตาม' : '' },
+          { name: 'PyV BK viremia/BKVAN', detail: '' },
+          { name: 'Surgical complication TRAS', detail: '' },
+          { name: 'PTDM', detail: '' },
+          { name: 'Malignancy', detail: '' },
+          { name: 'DM/HT/DLP', detail: 'HT, DLP' },
         ],
       },
       last: {
@@ -189,6 +206,34 @@ function sampleCard(p: PersonRef): OpdCardDto {
   return { updatedAt: `${visits[visits.length - 1].date}T10:42:00`, visits: visits.reverse() };
 }
 
+/** ผู้บริจาค: ฟอร์มเดียวกัน · ส่วนที่ไม่เกี่ยว (Status KT, ระดับยากดภูมิ, ยากดภูมิ) ว่าง */
+function sampleDonorCard(p: PersonRef): OpdCardDto {
+  const base = sampleCard(p);
+  const cr = ['1.4', '1.3', '1.3', '1.2'];
+  const egfr = ['58', '62', '63', '66'];
+  const visits = [...base.visits].reverse().map((v, i): OpdCardVisit => ({
+    ...v,
+    hx: { ...v.hx, allergy: '', comorbid: '', social: 'ทำงานบริษัท' },
+    nurse: { cc: 'มาตามนัดหลังบริจาคไต', pi: 'แผลแห้งดี ไม่มีปวด ปัสสาวะออกดี' },
+    kt: { deceased: false, donorFrom: '', ktDate: '', hospital: '', hlaMm: '', pra: '', preDsa: '', xm: '', abo: '', prevKt: false, cmv: '' },
+    vitals: { ...v.vitals, pr: '76', bp: ['128/80', '124/78', '122/78', '120/76'][i] },
+    // ช่วงหลังผ่าตัด 5 จุดแรกใช้ค่าเดิม · จุดที่มาตรวจ OPD ใช้ค่าของผู้บริจาค
+    crHistory: v.crHistory.map((h, j) => {
+      const k = v.crHistory.length - 1 - j - 5;
+      return k >= 0 ? { ...h, cr: cr[k] ?? h.cr, egfr: egfr[k] ?? h.egfr } : h;
+    }),
+    pe: { edema: 'ไม่มี', tremor: false, oralUlcer: false, text: 'แผลผ่าตัดแห้งดี' },
+    pharm: '',
+    drug: { tac: '', csa: '', csaC2: '', srl: '', evl: '', time: '', auc: '', history: { tac: [], csa: [], srl: [], evl: [] } },
+    renal: v.renal.map((r) => (r[0] === 'Cr' ? ['Cr', cr[i], r[2]] : r[0] === 'GFR CKD-EPI' ? ['GFR CKD-EPI', egfr[i], r[2]] : r)) as OpdLabRow[],
+    chem: v.chem.filter((r) => r[0] !== 'CMV VL' && r[0] !== 'BK VL'),
+    meds: { immuno: v.meds.immuno.map(([k]) => [k, ''] as [string, string]), support: v.meds.support.map(([k]) => [k, ''] as [string, string]), other: ['Paracetamol (500) 1 tab prn'], review: [] },
+    summary: { graft: 'Stable', items: v.summary.items.map((x) => ({ ...x, detail: '' })) },
+    last: { biopsy: { date: '', result: '' }, usg: { type: '', date: '', result: '' }, ct: { type: '', date: '', result: '' }, dsa: '' },
+  }));
+  return { ...base, visits: visits.reverse() };
+}
+
 function sampleMeds(p: PersonRef): ImedMedAdjust[] {
   const kt = p.stageDates.surgery ?? addDays(p.statusSince, -11);
   return [
@@ -203,9 +248,9 @@ function sampleComps(p: PersonRef): ImedComplication[] {
 
 /** module “iMed” ฝั่ง backend: /api/imed/{recipients|donors}/{id}/... (อ่านอย่างเดียว) */
 export const imedApi = {
-  async opdCard(p: PersonRef): Promise<OpdCardDto> {
-    if (!USE_MOCK) return http(`/imed/recipients/${p.id}/opd-card`);
-    return imedDelay(sampleCard(p));
+  async opdCard(p: PersonRef, kind: 'recipient' | 'donor' = 'recipient'): Promise<OpdCardDto> {
+    if (!USE_MOCK) return http(`/imed/${kind === 'recipient' ? 'recipients' : 'donors'}/${p.id}/opd-card`);
+    return imedDelay(kind === 'donor' ? sampleDonorCard(p) : sampleCard(p));
   },
   async medAdjust(kind: 'recipient' | 'donor', p: PersonRef, filled: boolean): Promise<ImedMedAdjust[]> {
     if (!USE_MOCK) return http(`/imed/${kind === 'recipient' ? 'recipients' : 'donors'}/${p.id}/med-adjust`);
