@@ -17,7 +17,7 @@ type Tab = 'lab' | 'drug' | 'mine';
 type Tone = 'green' | 'orange' | 'teal' | 'slate';
 
 /** หลังบริจาคไต ค่าเหล่านี้เปลี่ยนเล็กน้อยเป็นเรื่องปกติ */
-const DONOR_EXPECTED = ['cr', 'bun', 'egfr'];
+const DONOR_EXPECTED = ['cr', 'egfr'];
 /** LINE OA แสดง trend เฉพาะ Creatinine · eGFR · ระดับยากดภูมิ */
 const LINE_KEYS = ['cr', 'egfr', 'tac', 'csa'];
 const DRUG_KEYS = ['tac', 'csa'];

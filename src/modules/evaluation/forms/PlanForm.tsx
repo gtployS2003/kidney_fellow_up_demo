@@ -145,7 +145,7 @@ export function PlanForm({ rec, kind, done, onSaved, initialMode }: FormProps) {
   return (
     <FormShell
       initialMode={initialMode}
-      title={kind === 'donor' ? 'รายการส่งตรวจเพิ่มเติม' : FORM_META.plan.title}
+      title={kind === 'donor' ? 'รายการรอส่งตรวจเพิ่มเติม' : FORM_META.plan.title}
       desc={`${kind === 'donor' ? '1.4 Evaluation ผู้บริจาค' : '1.5 Evaluation'} · Summary & plan · ติ๊กรายการส่งตรวจ / ส่ง consult แล้วปริ้น`}
       icon={ClipboardCheck}
       gradient={['#f59e0b', '#d97706']}

@@ -18,7 +18,7 @@ const BAND_NORMAL = '#dcfce7';
 const BAND_TARGET = '#dbeafe';
 const SURGERY = '#7c3aed';
 /** ผู้บริจาค: ค่าเหล่านี้เปลี่ยนเล็กน้อยหลังบริจาคเป็นเรื่องปกติ → แสดงสีเขียวอมฟ้า “คาดไว้หลังบริจาค” แทนสีส้ม */
-const DONOR_EXPECTED = ['cr', 'bun', 'egfr'];
+const DONOR_EXPECTED = ['cr', 'egfr'];
 const expectedOf = (donor: boolean, s: LabSeriesDto, v: number | null) => donor && DONOR_EXPECTED.includes(s.key) && !!flagOf(s, v);
 /** ค่าที่แสดงเป็นค่าเริ่มต้น: Creatinine · eGFR (CKD-EPI) · ระดับยา Tacrolimus หรือ Cyclosporine (ตามยาที่ผู้ป่วยใช้) */
 export const MAIN_KEYS = ['cr', 'egfr', 'tac', 'csa'];

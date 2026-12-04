@@ -60,16 +60,30 @@ export const appointmentApi = {
   },
 };
 
+/** ช่วงย้อนหลังสูงสุดของกราฟแนวโน้มผลแล็บ (เดือน) */
+export const HISTORY_MONTHS = 6;
+/** ตัดผลแล็บให้เหลือเฉพาะ n เดือนล่าสุด (mock — ของจริง backend ส่งมาแค่ช่วงนี้) */
+function lastMonths(h: LabHistoryDto, months: number): LabHistoryDto {
+  const end = new Date((h.dates[h.dates.length - 1] ?? new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+  end.setMonth(end.getMonth() - months);
+  const from = end.toISOString().slice(0, 10);
+  const keep = h.dates.map((d, i) => [d, i] as const).filter(([d]) => d >= from).map(([, i]) => i);
+  return { ...h, dates: keep.map((i) => h.dates[i]), series: h.series.map((s) => ({ ...s, values: keep.map((i) => s.values[i]) })) };
+}
+
 /** ผลแล็บจาก iMed: /api/{recipients|donors}/{id}/labs?date= */
 export const labApi = {
   async latest(kind: PersonKind, id: string, date?: string): Promise<LabResultDto> {
     if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/labs${toQuery({ date })}`);
     return imedDelay(labFor(kind, id, date));
   },
-  /** ผลแล็บย้อนหลังทุกครั้ง (สำหรับกราฟแนวโน้ม): /api/{kind}/{id}/labs/history */
+  /**
+   * ผลแล็บย้อนหลัง (สำหรับกราฟแนวโน้ม): /api/{kind}/{id}/labs/history?months=6
+   * ดึงจาก iMed ย้อนหลังไม่เกิน 6 เดือน (มากกว่านี้เสี่ยงทำให้ iMed มี traffic สูง)
+   */
   async history(kind: PersonKind, id: string): Promise<LabHistoryDto> {
-    if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/labs/history`);
-    return imedDelay(labHistoryFor(kind, id));
+    if (!USE_MOCK) return http(`/${kind === 'recipient' ? 'recipients' : 'donors'}/${id}/labs/history${toQuery({ months: String(HISTORY_MONTHS) })}`);
+    return imedDelay(lastMonths(labHistoryFor(kind, id), HISTORY_MONTHS));
   },
 };
 

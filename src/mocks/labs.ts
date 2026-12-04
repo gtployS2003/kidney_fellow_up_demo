@@ -40,39 +40,87 @@ function surgeryOf(kind: PersonKind, id: string): string | undefined {
 // ---------- นิยามรายการแล็บ ----------
 type Def = Omit<LabSeriesDto, 'values'>;
 const ORD = ['Negative', 'Trace', '1+', '2+', '3+'];
+/**
+ * เฉพาะรายการที่มีหมายเลขแล็บ (item_id iMed) ในแบบฟอร์ม OPD card + Creatinine / eGFR (ฟอร์มให้แสดงย้อนหลัง)
+ * BUN, CBC (Hb/WBC/Plt) ไม่มีหมายเลขในแบบฟอร์ม → ไม่แสดง
+ */
 export const LAB_DEFS: Def[] = [
   { key: 'cr', group: 'Renal function', name: 'Creatinine', thai: 'ค่าการทำงานของไต', unit: 'mg/dL', ref: '0.5 – 1.1', lo: 0.5, hi: 1.1, decimals: 1 },
-  { key: 'bun', group: 'Renal function', name: 'BUN', thai: 'ของเสียในเลือด', unit: 'mg/dL', ref: '7 – 20', lo: 7, hi: 20, decimals: 0 },
   { key: 'egfr', group: 'Renal function', name: 'eGFR (CKD-EPI)', thai: 'อัตราการกรองของไต', unit: 'mL/min/1.73m²', ref: '> 60', lo: 60, hi: null, decimals: 0 },
   { key: 'na', group: 'Electrolytes', name: 'Sodium', thai: 'โซเดียม (เกลือ)', unit: 'mmol/L', ref: '135 – 145', lo: 135, hi: 145, decimals: 0 },
   { key: 'k', group: 'Electrolytes', name: 'Potassium', thai: 'โพแทสเซียม', unit: 'mmol/L', ref: '3.5 – 5.1', lo: 3.5, hi: 5.1, decimals: 1 },
+  { key: 'cl', group: 'Electrolytes', name: 'Chloride', thai: 'คลอไรด์', unit: 'mmol/L', ref: '98 – 107', lo: 98, hi: 107, decimals: 0 },
+  { key: 'hco3', group: 'Electrolytes', name: 'HCO3⁻', thai: 'ไบคาร์บอเนต', unit: 'mmol/L', ref: '22 – 29', lo: 22, hi: 29, decimals: 0 },
+  { key: 'ca', group: 'Electrolytes', name: 'Calcium', thai: 'แคลเซียม', unit: 'mg/dL', ref: '8.6 – 10.3', lo: 8.6, hi: 10.3, decimals: 1 },
+  { key: 'po4', group: 'Electrolytes', name: 'Phosphate (PO4⁻)', thai: 'ฟอสเฟต', unit: 'mg/dL', ref: '2.5 – 4.5', lo: 2.5, hi: 4.5, decimals: 1 },
   { key: 'mg', group: 'Electrolytes', name: 'Magnesium', thai: 'แมกนีเซียม', unit: 'mg/dL', ref: '1.7 – 2.4', lo: 1.7, hi: 2.4, decimals: 1 },
-  { key: 'hb', group: 'CBC', name: 'Hemoglobin', thai: 'ความเข้มข้นของเลือด', unit: 'g/dL', ref: '12 – 16', lo: 12, hi: 16, decimals: 1 },
-  { key: 'wbc', group: 'CBC', name: 'WBC', thai: 'เม็ดเลือดขาว', unit: '×10³/µL', ref: '4.5 – 11', lo: 4.5, hi: 11, decimals: 1 },
-  { key: 'plt', group: 'CBC', name: 'Platelet', thai: 'เกล็ดเลือด', unit: '×10³/µL', ref: '150 – 450', lo: 150, hi: 450, decimals: 0 },
+  { key: 'uric', group: 'Electrolytes', name: 'Uric acid', thai: 'กรดยูริก', unit: 'mg/dL', ref: '2.6 – 6.0', lo: 2.6, hi: 6.0, decimals: 1 },
+  { key: 'ferritin', group: 'Iron study · Coagulation', name: 'Ferritin', thai: 'ธาตุเหล็กสะสม', unit: 'ng/mL', ref: '13 – 150', lo: 13, hi: 150, decimals: 0 },
+  { key: 'tsat', group: 'Iron study · Coagulation', name: 'TSAT', thai: 'ความอิ่มตัวของธาตุเหล็ก', unit: '%', ref: '20 – 50', lo: 20, hi: 50, decimals: 0 },
+  { key: 'tibc', group: 'Iron study · Coagulation', name: 'TIBC', thai: 'ความสามารถจับธาตุเหล็ก', unit: 'µg/dL', ref: '250 – 450', lo: 250, hi: 450, decimals: 0 },
+  { key: 'pt', group: 'Iron study · Coagulation', name: 'PT', thai: 'การแข็งตัวของเลือด', unit: 'sec', ref: '10 – 13', lo: 10, hi: 13, decimals: 1 },
+  { key: 'inr', group: 'Iron study · Coagulation', name: 'INR', thai: 'การแข็งตัวของเลือด', unit: '', ref: '0.9 – 1.1', lo: 0.9, hi: 1.1, decimals: 2 },
+  { key: 'ptt', group: 'Iron study · Coagulation', name: 'PTT', thai: 'การแข็งตัวของเลือด', unit: 'sec', ref: '25 – 35', lo: 25, hi: 35, decimals: 0 },
+  { key: 'retic', group: 'Iron study · Coagulation', name: 'Reticulocyte', thai: 'เม็ดเลือดแดงตัวอ่อน', unit: '%', ref: '0.5 – 2.5', lo: 0.5, hi: 2.5, decimals: 1 },
+  { key: 'fbs', group: 'Chemistry · Lipid · LFT', name: 'FBS', thai: 'น้ำตาลในเลือด', unit: 'mg/dL', ref: '70 – 100', lo: 70, hi: 100, decimals: 0 },
+  { key: 'chol', group: 'Chemistry · Lipid · LFT', name: 'Cholesterol', thai: 'คอเลสเตอรอล', unit: 'mg/dL', ref: '< 200', lo: 0, hi: 200, decimals: 0 },
+  { key: 'tg', group: 'Chemistry · Lipid · LFT', name: 'Triglyceride', thai: 'ไตรกลีเซอไรด์', unit: 'mg/dL', ref: '< 150', lo: 0, hi: 150, decimals: 0 },
+  { key: 'hdl', group: 'Chemistry · Lipid · LFT', name: 'HDL', thai: 'ไขมันดี', unit: 'mg/dL', ref: '> 40', lo: 40, hi: null, decimals: 0 },
+  { key: 'ldl', group: 'Chemistry · Lipid · LFT', name: 'LDL', thai: 'ไขมันเลว', unit: 'mg/dL', ref: '< 130', lo: 0, hi: 130, decimals: 0 },
+  { key: 'alb', group: 'Chemistry · Lipid · LFT', name: 'Albumin', thai: 'โปรตีนอัลบูมิน', unit: 'g/dL', ref: '3.5 – 5.2', lo: 3.5, hi: 5.2, decimals: 1 },
+  { key: 'glob', group: 'Chemistry · Lipid · LFT', name: 'Globulin', thai: 'โปรตีนโกลบูลิน', unit: 'g/dL', ref: '2.0 – 3.5', lo: 2.0, hi: 3.5, decimals: 1 },
+  { key: 'tb', group: 'Chemistry · Lipid · LFT', name: 'Total bilirubin', thai: 'บิลิรูบิน', unit: 'mg/dL', ref: '0.2 – 1.2', lo: 0.2, hi: 1.2, decimals: 1 },
+  { key: 'db', group: 'Chemistry · Lipid · LFT', name: 'Direct bilirubin', thai: 'บิลิรูบิน', unit: 'mg/dL', ref: '0 – 0.3', lo: 0, hi: 0.3, decimals: 1 },
+  { key: 'ast', group: 'Chemistry · Lipid · LFT', name: 'AST', thai: 'ค่าการทำงานของตับ', unit: 'U/L', ref: '< 40', lo: 0, hi: 40, decimals: 0 },
+  { key: 'alt', group: 'Chemistry · Lipid · LFT', name: 'ALT', thai: 'ค่าการทำงานของตับ', unit: 'U/L', ref: '< 41', lo: 0, hi: 41, decimals: 0 },
+  { key: 'alp', group: 'Chemistry · Lipid · LFT', name: 'ALP', thai: 'ค่าการทำงานของตับ', unit: 'U/L', ref: '40 – 129', lo: 40, hi: 129, decimals: 0 },
+  { key: 'cpk', group: 'Chemistry · Lipid · LFT', name: 'CPK', thai: 'เอนไซม์กล้ามเนื้อ', unit: 'U/L', ref: '< 190', lo: 0, hi: 190, decimals: 0 },
+  { key: 'ipth', group: 'Chemistry · Lipid · LFT', name: 'iPTH', thai: 'ฮอร์โมนพาราไทรอยด์', unit: 'pg/mL', ref: '15 – 65', lo: 15, hi: 65, decimals: 0 },
+  { key: 'vitd', group: 'Chemistry · Lipid · LFT', name: '25-OH vitamin D', thai: 'วิตามินดี', unit: 'ng/mL', ref: '30 – 100', lo: 30, hi: 100, decimals: 0 },
   { key: 'tac', group: 'Drug level', name: 'Tacrolimus (trough)', thai: 'ระดับยากดภูมิ', unit: 'ng/mL', ref: 'เป้า 8 – 10', lo: 8, hi: 10, target: true, decimals: 1 },
   { key: 'csa', group: 'Drug level', name: 'Cyclosporine (C0)', thai: 'ระดับยากดภูมิ', unit: 'ng/mL', ref: 'เป้า 100 – 200', lo: 100, hi: 200, target: true, decimals: 0 },
   { key: 'uprot', group: 'Urine', name: 'UA protein', thai: 'โปรตีนในปัสสาวะ', unit: '', ref: 'Negative', lo: 0, hi: 0, ordinal: ORD, decimals: 0 },
+  { key: 'usg', group: 'Urine', name: 'UA sp.gr', thai: 'ความถ่วงจำเพาะปัสสาวะ', unit: '', ref: '1.005 – 1.030', lo: 1.005, hi: 1.03, decimals: 3 },
+  { key: 'uph', group: 'Urine', name: 'UA pH', thai: 'ความเป็นกรดด่างปัสสาวะ', unit: '', ref: '5.0 – 8.0', lo: 5, hi: 8, decimals: 1 },
+  { key: 'usugar', group: 'Urine', name: 'UA sugar', thai: 'น้ำตาลในปัสสาวะ', unit: '', ref: 'Negative', lo: 0, hi: 0, ordinal: ORD, decimals: 0 },
+  { key: 'uwbc', group: 'Urine', name: 'UA WBC', thai: 'เม็ดเลือดขาวในปัสสาวะ', unit: '/HPF', ref: '0 – 5', lo: 0, hi: 5, decimals: 0 },
+  { key: 'urbc', group: 'Urine', name: 'UA RBC', thai: 'เม็ดเลือดแดงในปัสสาวะ', unit: '/HPF', ref: '0 – 2', lo: 0, hi: 2, decimals: 0 },
+  { key: 'upci', group: 'Urine', name: 'UPCI', thai: 'โปรตีนต่อครีเอตินินในปัสสาวะ', unit: 'g/g', ref: '< 0.15', lo: 0, hi: 0.15, decimals: 2 },
+  { key: 'macr', group: 'Urine', name: 'MAU/Cr', thai: 'ไข่ขาวต่อครีเอตินินในปัสสาวะ', unit: 'mg/g', ref: '< 30', lo: 0, hi: 30, decimals: 0 },
+  { key: 'u24cr', group: '24 hr urine', name: 'Total creatinine', thai: 'ครีเอตินินในปัสสาวะ 24 ชม.', unit: 'g/day', ref: '0.8 – 1.8', lo: 0.8, hi: 1.8, decimals: 1 },
+  { key: 'u24urea', group: '24 hr urine', name: 'Total urea', thai: 'ยูเรียในปัสสาวะ 24 ชม.', unit: 'g/day', ref: '12 – 20', lo: 12, hi: 20, decimals: 0 },
+  { key: 'u24prot', group: '24 hr urine', name: 'Total protein', thai: 'โปรตีนในปัสสาวะ 24 ชม.', unit: 'mg/day', ref: '< 150', lo: 0, hi: 150, decimals: 0 },
+  { key: 'u24na', group: '24 hr urine', name: 'Urine Na', thai: 'โซเดียมในปัสสาวะ 24 ชม.', unit: 'mmol/day', ref: '40 – 220', lo: 40, hi: 220, decimals: 0 },
 ];
+/** ตรวจไม่ทุกครั้ง (ทุก n ครั้งนับจากล่าสุด) */
+const EVERY: Record<string, number> = { ferritin: 3, tsat: 3, tibc: 3, retic: 3, chol: 3, tg: 3, hdl: 3, ldl: 3, cpk: 3, ipth: 3, vitd: 3, u24cr: 3, u24urea: 3, u24prot: 3, u24na: 3 };
 
-/** ค่าในแต่ละสถานการณ์: [ก่อนผ่าตัด/ปัจจุบัน, หลังผ่าตัดคงที่] */
-const ESRD: Record<string, number> = { cr: 8.0, bun: 58, egfr: 6, na: 137, k: 5.4, mg: 2.2, hb: 10.2, wbc: 6.3, plt: 205, uprot: 3 };
-const RECOVERED: Record<string, number> = { cr: 1.0, bun: 18, egfr: 72, na: 139, k: 4.3, mg: 1.6, hb: 12.4, wbc: 6.8, plt: 245, uprot: 0 };
-const NORMAL: Record<string, number> = { cr: 0.8, bun: 12, egfr: 98, na: 140, k: 4.2, mg: 2.0, hb: 14.0, wbc: 6.0, plt: 265, uprot: 0 };
-const DONATED: Record<string, number> = { cr: 1.3, bun: 16, egfr: 62, na: 140, k: 4.3, mg: 2.0, hb: 13.4, wbc: 6.1, plt: 262, uprot: 0 };
-const NOISE: Record<string, number> = { cr: 0.03, bun: 0.06, egfr: 0.03, na: 0.006, k: 0.03, mg: 0.03, hb: 0.02, wbc: 0.05, plt: 0.04, uprot: 0 };
+/** ค่าในแต่ละสถานการณ์ [ESRD ก่อนผ่าตัด, ผู้รับหลังผ่าตัด, ผู้บริจาคก่อน, ผู้บริจาคหลัง, noise] */
+const V: Record<string, [number, number, number, number, number]> = {
+  cr: [8.0, 1.0, 0.8, 1.3, 0.03], egfr: [6, 72, 98, 62, 0.03],
+  na: [137, 139, 140, 140, 0.006], k: [5.4, 4.3, 4.2, 4.3, 0.03], cl: [100, 104, 103, 103, 0.01], hco3: [19, 24, 25, 25, 0.03],
+  ca: [8.6, 9.3, 9.4, 9.4, 0.02], po4: [5.8, 3.2, 3.5, 3.5, 0.04], mg: [2.2, 1.6, 2.0, 2.0, 0.03], uric: [7.4, 5.8, 5.0, 5.4, 0.03],
+  ferritin: [420, 160, 120, 120, 0.04], tsat: [24, 28, 32, 32, 0.04], tibc: [230, 290, 300, 300, 0.03],
+  pt: [12.4, 12.1, 11.8, 11.8, 0.02], inr: [1.05, 1.02, 1.0, 1.0, 0.02], ptt: [30, 28, 27, 27, 0.03], retic: [1.0, 1.4, 1.1, 1.1, 0.05],
+  fbs: [104, 98, 90, 92, 0.04], chol: [178, 196, 185, 185, 0.03], tg: [168, 152, 120, 120, 0.04], hdl: [38, 44, 52, 52, 0.03], ldl: [112, 124, 110, 110, 0.03],
+  alb: [3.6, 4.1, 4.4, 4.3, 0.02], glob: [3.2, 3.0, 2.9, 2.9, 0.03], tb: [0.5, 0.6, 0.6, 0.6, 0.05], db: [0.1, 0.2, 0.2, 0.2, 0.05],
+  ast: [16, 20, 19, 19, 0.06], alt: [14, 22, 18, 18, 0.06], alp: [110, 84, 70, 72, 0.04], cpk: [120, 96, 110, 110, 0.05],
+  ipth: [420, 86, 40, 52, 0.05], vitd: [18, 26, 32, 30, 0.04],
+  uprot: [3, 0, 0, 0, 0], usg: [1.010, 1.015, 1.018, 1.018, 0.002], uph: [6.0, 6.0, 6.0, 6.0, 0.03], usugar: [0, 0, 0, 0, 0],
+  uwbc: [3, 1, 1, 1, 0.3], urbc: [2, 1, 1, 1, 0.3], upci: [1.8, 0.12, 0.08, 0.1, 0.05], macr: [260, 18, 8, 12, 0.06],
+  u24cr: [0.6, 1.2, 1.3, 1.2, 0.04], u24urea: [5, 10, 12, 11, 0.04], u24prot: [1800, 140, 90, 110, 0.05], u24na: [80, 150, 160, 150, 0.05],
+};
+const ESRD: Record<string, number> = Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v[0]]));
+const RECOVERED: Record<string, number> = Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v[1]]));
+const NORMAL: Record<string, number> = Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v[2]]));
+const DONATED: Record<string, number> = Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v[3]]));
+const NOISE: Record<string, number> = Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v[4]]));
 
 function recipientPost(key: string, d: number): number {
   const pre = ESRD[key];
   const post = RECOVERED[key];
   if (d < 0) return pre;
   switch (key) {
-    case 'hb':
-      return post - (post - 9.0) * Math.exp(-d / 25);
-    case 'wbc':
-      return post + 5 * Math.exp(-d / 6);
-    case 'plt':
-      return post - 85 * Math.exp(-d / 5);
     case 'uprot':
       return d < 5 ? 2 : d < 12 ? 1 : 0;
     case 'egfr':
@@ -85,8 +133,6 @@ function recipientPost(key: string, d: number): number {
 }
 function donorPost(key: string, d: number): number {
   if (d < 0) return NORMAL[key];
-  if (key === 'hb') return DONATED.hb - (DONATED.hb - 12.2) * Math.exp(-d / 12);
-  if (key === 'wbc') return DONATED.wbc + 4 * Math.exp(-d / 5);
   if (key === 'uprot') return d < 3 ? 1 : 0;
   if (key === 'cr') return DONATED.cr + 0.25 * Math.exp(-d / 6);
   return DONATED[key];
@@ -163,7 +209,9 @@ export function labHistoryFor(kind: PersonKind, id: string): LabHistoryDto {
       series.push({ ...def, values: dates.map((d) => map.get(d) ?? null) });
       continue;
     }
-    const values = dates.map((d) => {
+    const every = EVERY[def.key] ?? 1;
+    const values = dates.map((d, i) => {
+      if ((dates.length - 1 - i) % every !== 0) return null;
       const pod = surgery ? daysBetween(surgery, d) : -1;
       let v: number;
       if (kind === 'recipient') v = surgery ? recipientPost(def.key, pod) : ESRD[def.key];

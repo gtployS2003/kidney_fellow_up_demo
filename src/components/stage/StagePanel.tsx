@@ -56,7 +56,7 @@ const EVAL_FORMS: Record<PersonKind, EvalForm[]> = {
     { key: 'donorCounseling', title: 'รายการให้คำปรึกษาผู้บริจาค', Comp: DonorCounselingForm },
     { key: 'donorHistory', title: 'ซักประวัติโดยแพทย์', Comp: DonorHistoryForm },
     { key: 'physical', title: 'ตรวจร่างกายโดยแพทย์', Comp: PhysicalForm },
-    { key: 'plan', title: 'รายการส่งตรวจเพิ่มเติม', Comp: PlanForm },
+    { key: 'plan', title: 'รายการรอส่งตรวจเพิ่มเติม', Comp: PlanForm },
   ],
 };
 

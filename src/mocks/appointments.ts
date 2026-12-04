@@ -98,3 +98,4 @@ export function labFor(kind: PersonKind, id: string, date?: string): LabResultDt
     pending: at === 0 ? h.pending : [],
   };
 }
+

@@ -22,7 +22,7 @@ export const FORM_LIST: Record<PersonKind, FormListItem[]> = {
     { key: 'donorCounseling', num: '1.1', title: 'รายการให้คำปรึกษาผู้บริจาค' },
     { key: 'donorHistory', num: '1.2', title: 'ซักประวัติโดยแพทย์' },
     { key: 'physical', num: '1.3', title: 'ตรวจร่างกายโดยแพทย์' },
-    { key: 'plan', num: '1.4', title: 'รายการส่งตรวจเพิ่มเติม' },
+    { key: 'plan', num: '1.4', title: 'รายการรอส่งตรวจเพิ่มเติม' },
     { key: 'preMrb', num: '2.1', title: 'สรุป case ก่อนเข้า MRB' },
     { key: 'mrb', num: '2.2', title: 'สรุป MRB' },
   ],
